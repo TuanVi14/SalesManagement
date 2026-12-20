@@ -54,6 +54,7 @@ JSON UTF-8, ngày kinh doanh ISO 8601 YYYY-MM-DD, thời điểm UTC có offset 
 | Endpoint | Phương thức và nghiệp vụ |
 |---|---|
 | /auth/login, /auth/refresh, /auth/logout, /auth/change-password | POST; phiên đăng nhập, refresh rotation/revoke |
+| /auth/me | GET tên đăng nhập, tên hiển thị, tên cửa hàng, mã vai trò và quyền hiện hành của phiên đã đổi mật khẩu |
 | /users, /users/{id}, /users/{id}/reset-password, /roles | GET/POST/PATCH theo chức năng. Các thao tác yêu cầu `UserAdmin` |
 | /settings | GET/PATCH thông tin cửa hàng với `SettingsWrite` |
 | /products, /units, /product-groups | GET/POST/PATCH; id; vô hiệu thay xóa |
@@ -108,6 +109,10 @@ T04 cấp JWT access token tối đa 15 phút và refresh token có thời hạn
 
 CLI `--bootstrap-admin` chạy trên máy chủ, lấy mật khẩu do người vận hành cung cấp và tạo Admin đầu tiên trong transaction. Quy trình dùng seed `Admin`, `Cashier`, `Warehouse` và 21 quyền hiện hữu. Các yêu cầu nghiệp vụ và xác thực qua HTTPS. Health có thể chạy trên HTTP loopback để phục vụ kiểm tra tiến trình cục bộ. [Xác minh JWT Bearer trong ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0)
 
+T05 dùng `GET /api/v1/auth/me` để dựng MainForm theo quyền mà API vừa đọc từ DB. Điều hướng trên Desktop dùng mã quyền. Các policy API quản trị vẫn kiểm tra riêng. API đổi mật khẩu giữ HTTP 401 cho mật khẩu hiện tại sai và bổ sung `invalid_current_password` để Desktop phân biệt với phiên đã mất hiệu lực.
+
+Desktop giữ token trong bộ nhớ của phiên. Mỗi phiên đồng bộ refresh và chỉ dùng lại token mới sau khi refresh thành công. Client có thể thử lại thao tác đọc hồ sơ sau khi làm mới phiên. Đổi mật khẩu và đăng xuất là các yêu cầu riêng, không tự gửi lại khi lỗi. Desktop gọi `ready` định kỳ theo chu kỳ tuần tự, dùng `live` để xác định API còn hoạt động khi `ready` lỗi. Trạng thái xác thực và trạng thái mạng được xử lý riêng.
+
 ## 7. Vận hành
 
 - Dev/test/prod cấu hình riêng, migration versioned; chạy test DB SQL Server rồi sao lưu và thử nâng cấp trên bản copy trước khi deploy DB thật.
@@ -117,3 +122,5 @@ CLI `--bootstrap-admin` chạy trên máy chủ, lấy mật khẩu do người 
 - Update server và client theo API version, backup trước migration; kiểm tra phiên bản client tương thích, rollback ứng dụng khi DB vẫn tương thích, nếu không lập phương án khôi phục dữ liệu có kiểm soát. Chứng từ đã lưu không được in hoặc tái tạo lặp khi mạng lỗi.
 
 Nghiệm thu kỹ thuật theo TEST_PLAN.md và ROADMAP G3–G5. Xem TASKS.md để biết kết quả kiểm thử và trạng thái triển khai đã xác minh.
+
+T05 dùng `Microsoft.Extensions.Hosting.WindowsServices` phiên bản 10.0.16 để tích hợp vòng đời SCM trên Windows, phù hợp bản vá .NET của solution. Môi trường `Deployment` nạp cấu hình bảo vệ bằng ACL ngoài thư mục publish, yêu cầu hostname cho phép tường minh và HTTPS cho endpoint Kestrel. Vận hành và rollback theo [hướng dẫn publish và Windows Service](README.md#publish-và-chuẩn-bị-windows-service). [Gói WindowsServices và giấy phép MIT](https://www.nuget.org/packages/Microsoft.Extensions.Hosting.WindowsServices/10.0.16)

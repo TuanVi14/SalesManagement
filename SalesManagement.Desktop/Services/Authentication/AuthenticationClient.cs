@@ -1,21 +1,40 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Text.Json;
 using SalesManagement.Contracts.Authentication;
+using SalesManagement.Desktop.Services.ApiClient;
 
 namespace SalesManagement.Desktop.Services.Authentication;
 
-internal sealed class AuthenticationClient : IDisposable
+public enum HealthState
+{
+    Ready,
+    NotReady,
+    Unreachable
+}
+
+public sealed class AuthenticationClient : IDisposable
 {
     private const string AuthPath = "api/v1/auth/";
-    private readonly HttpClient _http = new(new HttpClientHandler
+    private readonly HttpClient _http;
+
+    public AuthenticationClient() : this(new HttpClientHandler
     {
         AllowAutoRedirect = false,
         UseCookies = false
     })
     {
-        Timeout = TimeSpan.FromSeconds(8)
-    };
+    }
+
+    public AuthenticationClient(HttpMessageHandler handler, TimeSpan? timeout = null)
+    {
+        _http = new HttpClient(handler)
+        {
+            Timeout = timeout ?? TimeSpan.FromSeconds(8),
+            MaxResponseContentBufferSize = 128 * 1024
+        };
+    }
 
     public static bool TryParseEndpoint(string value, out Uri? endpoint)
     {
@@ -32,36 +51,90 @@ internal sealed class AuthenticationClient : IDisposable
         return true;
     }
 
-    public async Task<HttpStatusCode> CheckReadinessAsync(Uri endpoint)
+    public async Task<HealthState> CheckHealthAsync(Uri endpoint, CancellationToken cancellationToken = default)
     {
-        using var response = await _http.GetAsync(new Uri(endpoint, "health/ready"), HttpCompletionOption.ResponseHeadersRead);
+        var live = await GetHealthStatusAsync(endpoint, "health/live", cancellationToken);
+        if (live != HttpStatusCode.OK)
+        {
+            return HealthState.Unreachable;
+        }
+
+        var ready = await GetHealthStatusAsync(endpoint, "health/ready", cancellationToken);
+        return ready == HttpStatusCode.OK ? HealthState.Ready : HealthState.NotReady;
+    }
+
+    public Task<SessionResponse> LoginAsync(Uri endpoint, LoginRequest login, CancellationToken cancellationToken = default) =>
+        ReadSessionAsync(endpoint, "login", login, cancellationToken);
+
+    internal Task<SessionResponse> RefreshAsync(Uri endpoint, string refreshToken, CancellationToken cancellationToken) =>
+        ReadSessionAsync(endpoint, "refresh", new RefreshRequest(refreshToken), cancellationToken);
+
+    internal async Task<SessionProfileResponse> GetProfileAsync(Uri endpoint, string token, CancellationToken cancellationToken)
+    {
+        using var request = CreateAuthenticatedRequest(endpoint, HttpMethod.Get, "me", token);
+        using var response = await _http.SendAsync(request, cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var profile = await response.Content.ReadFromJsonAsync<SessionProfileResponse>(cancellationToken);
+        if (profile is null || string.IsNullOrWhiteSpace(profile.Username) || string.IsNullOrWhiteSpace(profile.StoreName)
+            || profile.RoleCodes is null || profile.PermissionCodes is null)
+        {
+            throw new InvalidDataException("Invalid profile response.");
+        }
+
+        return profile;
+    }
+
+    internal async Task SignOutAsync(Uri endpoint, string token, CancellationToken cancellationToken)
+    {
+        using var request = CreateAuthenticatedRequest(endpoint, HttpMethod.Post, "logout", token);
+        using var response = await _http.SendAsync(request, cancellationToken);
+        EnsureNoContent(response);
+    }
+
+    internal async Task ChangePasswordAsync(Uri endpoint, string token, ChangePasswordRequest change,
+        CancellationToken cancellationToken)
+    {
+        using var request = CreateAuthenticatedRequest(endpoint, HttpMethod.Post, "change-password", token);
+        request.Content = JsonContent.Create(change);
+        using var response = await _http.SendAsync(request, cancellationToken);
+        if (response.StatusCode == HttpStatusCode.Unauthorized
+            && response.Content.Headers.ContentType?.MediaType == "application/problem+json")
+        {
+            try
+            {
+                using var problem = await response.Content.ReadFromJsonAsync<JsonDocument>(cancellationToken);
+                if (problem?.RootElement is { ValueKind: JsonValueKind.Object } root
+                    && root.TryGetProperty("code", out var code)
+                    && code.ValueKind == JsonValueKind.String && code.GetString() == "invalid_current_password")
+                {
+                    throw new InvalidCurrentPasswordException();
+                }
+            }
+            catch (JsonException)
+            {
+                // A malformed error body does not turn an unauthorized response into a credential error.
+            }
+        }
+
+        EnsureNoContent(response);
+    }
+
+    private async Task<HttpStatusCode> GetHealthStatusAsync(Uri endpoint, string path, CancellationToken cancellationToken)
+    {
+        using var response = await _http.GetAsync(GetUri(endpoint, path), HttpCompletionOption.ResponseHeadersRead,
+            cancellationToken);
         return response.StatusCode;
     }
 
-    public Task<SessionResponse?> LoginAsync(Uri endpoint, LoginRequest login) =>
-        ReadSessionAsync(endpoint, "login", login);
-
-    public Task<SessionResponse?> RefreshAsync(Uri endpoint, string refreshToken) =>
-        ReadSessionAsync(endpoint, "refresh", new RefreshRequest(refreshToken));
-
-    public Task<HttpStatusCode> SignOutAsync(Uri endpoint, string token) =>
-        SendAuthenticatedAsync(endpoint, "logout", token, null);
-
-    public Task<HttpStatusCode> ChangePasswordAsync(Uri endpoint, string token, ChangePasswordRequest change) =>
-        SendAuthenticatedAsync(endpoint, "change-password", token, JsonContent.Create(change));
-
-    private async Task<SessionResponse?> ReadSessionAsync<T>(Uri endpoint, string action, T payload)
+    private async Task<SessionResponse> ReadSessionAsync<T>(Uri endpoint, string action, T payload,
+        CancellationToken cancellationToken)
     {
-        using var response = await _http.PostAsJsonAsync(new Uri(endpoint, AuthPath + action), payload);
-        if (response.StatusCode == HttpStatusCode.Unauthorized)
-        {
-            return null;
-        }
-
+        using var response = await _http.PostAsJsonAsync(GetUri(endpoint, AuthPath + action), payload, cancellationToken);
         response.EnsureSuccessStatusCode();
-        var session = await response.Content.ReadFromJsonAsync<SessionResponse>();
+        var session = await response.Content.ReadFromJsonAsync<SessionResponse>(cancellationToken);
         if (session is null || string.IsNullOrWhiteSpace(session.AccessToken)
-            || string.IsNullOrWhiteSpace(session.RefreshToken))
+            || string.IsNullOrWhiteSpace(session.RefreshToken) || session.AccessTokenExpiresAtUtc == default
+            || session.AccessTokenExpiresAtUtc > session.RefreshTokenExpiresAtUtc)
         {
             throw new InvalidDataException("Invalid session response.");
         }
@@ -69,13 +142,31 @@ internal sealed class AuthenticationClient : IDisposable
         return session;
     }
 
-    private async Task<HttpStatusCode> SendAuthenticatedAsync(Uri endpoint, string action, string token, HttpContent? content)
+    private static HttpRequestMessage CreateAuthenticatedRequest(Uri endpoint, HttpMethod method, string action, string token)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(endpoint, AuthPath + action));
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        request.Content = content;
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead);
-        return response.StatusCode;
+        return new HttpRequestMessage(method, GetUri(endpoint, AuthPath + action))
+        {
+            Headers = { Authorization = new AuthenticationHeaderValue("Bearer", token) }
+        };
+    }
+
+    private static Uri GetUri(Uri endpoint, string path)
+    {
+        if (!endpoint.IsAbsoluteUri || !TryParseEndpoint(endpoint.AbsoluteUri, out var trustedFormat))
+        {
+            throw new ArgumentException("An HTTPS origin is required.", nameof(endpoint));
+        }
+
+        return new Uri(trustedFormat!, path);
+    }
+
+    private static void EnsureNoContent(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        if (response.StatusCode != HttpStatusCode.NoContent)
+        {
+            throw new InvalidDataException("Unexpected action response.");
+        }
     }
 
     public void Dispose() => _http.Dispose();

@@ -1,6 +1,6 @@
 # SalesManagement — Phần mềm quản lý bán hàng
 
-Bộ đặc tả phát triển v0.1.0 | Solution, cơ sở dữ liệu và xác thực T01–T04
+Bộ đặc tả phát triển v0.1.0 | Nền tảng T01–T04 và khung ứng dụng T05
 
 ## Mục tiêu
 
@@ -134,7 +134,7 @@ try {
 
 Tài khoản mới phải đổi mật khẩu ở lần đăng nhập đầu. Sau đó có thể tạo tài khoản, gán một trong ba vai trò, đổi trạng thái hoặc đặt lại mật khẩu qua API quản trị. Desktop nhận URL HTTPS của API tại màn hình đăng nhập. Dùng tên máy khớp chứng chỉ API, với chuỗi chứng chỉ được Windows tin cậy. Chứng chỉ HTTPS API và chứng chỉ TLS SQL Server phục vụ hai kết nối riêng.
 
-`SALESMANAGEMENT_API_URL` đặt địa chỉ HTTPS ban đầu cho WinForms. T04 hỗ trợ kiểm tra kết nối, đăng nhập, đổi mật khẩu và đăng xuất. API Settings cho phép Admin sửa tên, địa chỉ và điện thoại cửa hàng. VND và múi giờ chỉ đọc ở giai đoạn này.
+API Settings cho phép Admin sửa tên, địa chỉ và điện thoại cửa hàng. VND và múi giờ chỉ đọc ở giai đoạn này.
 
 ### Kiểm thử T04 trên SQL Server
 
@@ -145,6 +145,74 @@ $env:SALESMANAGEMENT_AUTH_TEST_SQL_CONNECTION = '<chuỗi kết nối database t
 # Đặt SALESMANAGEMENT_AUTH_TEST_ADMIN_PASSWORD qua kho bí mật hoặc Read-Host -AsSecureString.
 dotnet test SalesManagement.Tests -c Release --filter FullyQualifiedName~AuthAdministrationTests
 ```
+
+## T05 · Chạy Desktop và kết nối LAN
+
+Trên PC Windows có .NET 10 Desktop Runtime, đặt `SALESMANAGEMENT_API_URL` trong môi trường của phiên hoặc nhập URL HTTPS trên LoginForm. Development dùng URL in bởi profile `https` của API. Test trỏ tới API dùng database test riêng. Deployment dùng tên DNS nội bộ trùng SAN của chứng chỉ API, ví dụ `https://sales-api.example.internal:7443/`.
+
+```powershell
+$env:SALESMANAGEMENT_API_URL = 'https://sales-api.example.internal:7443/'
+dotnet run --project SalesManagement.Desktop -c Release
+```
+
+Thử **Kiểm tra kết nối**, đăng nhập bằng tài khoản được cấp rồi xem vai trò và phiên bản ở MainForm. Tài khoản mới phải đổi mật khẩu rồi đăng nhập lại. Tổng quan hiển thị `—` cho chỉ số chưa có nguồn dữ liệu. Các mục được cấp quyền mở màn hình chờ. Khi mất kết nối, thanh trạng thái hiển thị lần kiểm tra gần nhất và tự cập nhật khi API sẵn sàng.
+
+Trên PC LAN thứ hai, xác minh DNS phân giải đúng máy chủ, chuỗi CA của API đã được Windows tin cậy và `Invoke-RestMethod https://sales-api.example.internal:7443/health/ready` trả `Healthy`. Kiểm tra đăng nhập với ba vai trò, ngắt Internet khi LAN vẫn hoạt động, rồi ngắt và nối lại LAN để quan sát trạng thái. Ghi Windows scaling 100%, 125%, 150% và độ phân giải 1366×768 khi nghiệm thu. Xem [ma trận kiểm thử](TEST_PLAN.md#6-nghiệm-thu-t05).
+
+## Publish và chuẩn bị Windows Service
+
+```powershell
+dotnet publish SalesManagement.Api -c Release -r win-x64 --self-contained false -o artifacts/publish/api
+dotnet publish SalesManagement.Desktop -c Release -r win-x64 --self-contained false -o artifacts/publish/desktop
+```
+
+Server cần ASP.NET Core Runtime 10 và client cần .NET Desktop Runtime 10 đúng kiến trúc. Sao chép từng bản publish vào thư mục phiên bản riêng. Chuẩn bị DNS nội bộ, chứng chỉ server có private key trong `LocalMachine\My`, SAN đúng tên DNS, và chuỗi CA được client tin cậy. Tài khoản dịch vụ riêng có quyền `Log on as a service`, `Read & Execute` trên bản publish, `Read` trên cấu hình và khóa riêng TLS, và quyền SQL theo các thao tác API. Chỉ cấp quyền ghi thư mục publish và file cấu hình cho quản trị viên. Dùng Windows Authentication nếu phù hợp. Cấp DDL/migration cho tài khoản triển khai riêng. [Hướng dẫn Microsoft về Windows Service](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/windows-service?view=aspnetcore-10.0)
+
+Tạo `C:\ProgramData\SalesManagement\api.json` bên ngoài thư mục publish, chỉ cho quản trị viên và tài khoản dịch vụ có quyền phù hợp trên ACL. Mẫu dưới đây chứa chỗ điền. Lấy giá trị thực từ kho bí mật, giữ ngoài Git và lịch sử lệnh. `Subject` chọn chứng chỉ trong store, còn hostname URL máy khách phải khớp SAN. Khi gia hạn, kiểm tra chứng chỉ thực tế mà API phục vụ sau khi khởi động lại. [Cấu hình HTTPS trong Kestrel](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/servers/kestrel/endpoints?view=aspnetcore-10.0)
+
+```json
+{
+  "AllowedHosts": "sales-api.example.internal",
+  "Kestrel": {
+    "Endpoints": {
+      "Lan": { "Url": "https://0.0.0.0:7443" }
+    },
+    "Certificates": {
+      "Default": {
+        "Subject": "sales-api.example.internal",
+        "Store": "My",
+        "Location": "LocalMachine",
+        "AllowInvalid": false
+      }
+    }
+  },
+  "ConnectionStrings": {
+    "SalesManagement": "<chuỗi kết nối SQL xác minh TLS>"
+  },
+  "Auth": {
+    "SigningKeyBase64": "<khóa riêng của môi trường từ kho bí mật>"
+  }
+}
+```
+
+`Deployment` yêu cầu đường dẫn cấu hình tuyệt đối, `AllowedHosts` tường minh, endpoint Kestrel HTTPS với chứng chỉ được cấu hình và khóa ký hợp lệ. File cấu hình ngoài được nạp sau cấu hình mặc định. Các mục nhạy cảm trong file cần giữ ACL như trên. `AllowedHosts` dùng hostname, `Url` dùng địa chỉ lắng nghe. Có thể thay `0.0.0.0` bằng địa chỉ giao diện LAN cố định.
+
+Sau khi chủ hệ thống phê duyệt các thay đổi dịch vụ, chứng chỉ và firewall, chạy PowerShell quản trị trên server. Tạo service bằng credential của tài khoản riêng nhập qua hộp thoại Windows. Ví dụ CIDR cần thay bằng subnet hoặc danh sách PC được phép.
+
+```powershell
+$serviceCredential = Get-Credential
+$binary = '"C:\Apps\SalesManagement\api\SalesManagement.Api.exe" --environment Deployment --DeploymentConfig "C:\ProgramData\SalesManagement\api.json"'
+New-Service -Name SalesManagementApi -BinaryPathName $binary -Credential $serviceCredential -StartupType Automatic
+New-NetFirewallRule -Name SalesManagementApi-LAN -DisplayName 'SalesManagement API LAN' `
+    -Direction Inbound -Action Allow -Protocol TCP -LocalPort 7443 -Profile Private `
+    -RemoteAddress '<CIDR hoặc địa chỉ PC được duyệt>'
+Start-Service SalesManagementApi
+Get-Service SalesManagementApi
+```
+
+Xác minh `live` và `ready` trên server và client LAN, rồi thử đăng nhập. Chỉ mở cổng HTTPS đã chọn cho phạm vi LAN đã duyệt. Kiểm tra cổng SQL thực tế bị chặn từ PC client. Nếu cần ghi Event Log riêng, tạo source `SalesManagement.Api` bằng quyền quản trị trong cùng đợt cấu hình đã duyệt. Xem Windows Event Viewer để chẩn đoán khi service không khởi động.
+
+Khi nâng cấp, giữ bản publish cũ và cấu hình đã duyệt, dừng service, cập nhật đường dẫn binary rồi khởi động và xác minh health, login, phiên bản desktop. Nếu lỗi, dừng service, trỏ lại binary cũ với cấu hình tương thích và kiểm tra lại. Khi gỡ sau phê duyệt, dùng `Stop-Service SalesManagementApi`, `sc.exe delete SalesManagementApi` và `Remove-NetFirewallRule -Name SalesManagementApi-LAN`. Phần nghiệm thu T05 dùng database test riêng và baseline schema hiện hữu.
 
 ## Nguồn kỹ thuật tham khảo
 

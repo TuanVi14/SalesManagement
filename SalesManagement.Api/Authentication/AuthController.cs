@@ -39,6 +39,14 @@ public sealed class AuthController(AuthService auth) : ControllerBase
         return session is null ? Unauthorized() : Ok(session);
     }
 
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<ActionResult<SessionProfileResponse>> GetProfile(CancellationToken ct)
+    {
+        var profile = await auth.GetProfileAsync(User, ct);
+        return profile is null ? StatusCode(StatusCodes.Status503ServiceUnavailable) : Ok(profile);
+    }
+
     [Authorize(Policy = AuthenticationSetup.SessionOnlyPolicy)]
     [HttpPost("logout")]
     public async Task<IActionResult> Logout(CancellationToken ct)
@@ -57,6 +65,14 @@ public sealed class AuthController(AuthService auth) : ControllerBase
                 title: "Mật khẩu mới phải khác mật khẩu hiện tại.");
         }
 
-        return await auth.ChangePasswordAsync(User, request, ct) ? NoContent() : Unauthorized();
+        return (await auth.ChangePasswordAsync(User, request, ct)) switch
+        {
+            PasswordChangeResult.Success => NoContent(),
+            PasswordChangeResult.IncorrectCurrentPassword => Problem(
+                statusCode: StatusCodes.Status401Unauthorized,
+                title: "Mật khẩu hiện tại không đúng.",
+                extensions: new Dictionary<string, object?> { ["code"] = "invalid_current_password" }),
+            _ => Unauthorized()
+        };
     }
 }

@@ -106,6 +106,31 @@ public sealed class AuthService(
         return response;
     }
 
+    public async Task<SessionProfileResponse?> GetProfileAsync(ClaimsPrincipal principal, CancellationToken ct)
+    {
+        var store = await AdministrationStore.FindAsync(db, ct);
+        if (store is null)
+        {
+            return null;
+        }
+
+        var userId = GetSession(principal).UserId;
+        var roleCodes = await (
+            from assignment in db.UserRoles
+            join role in db.Roles on assignment.RoleId equals role.Id
+            where assignment.UserId == userId
+            orderby role.Code
+            select role.Code).ToArrayAsync(ct);
+
+        return new SessionProfileResponse(
+            principal.FindFirstValue(AuthenticationSetup.UsernameClaim)!,
+            principal.Identity!.Name!,
+            store.Name,
+            roleCodes,
+            principal.FindAll(AccessTokens.PermissionClaim).Select(claim => claim.Value)
+                .Order(StringComparer.Ordinal).ToArray());
+    }
+
     public async Task<bool> LogoutAsync(ClaimsPrincipal principal, CancellationToken ct)
     {
         var session = GetSession(principal);
@@ -126,7 +151,8 @@ public sealed class AuthService(
         return true;
     }
 
-    public async Task<bool> ChangePasswordAsync(ClaimsPrincipal principal, ChangePasswordRequest request, CancellationToken ct)
+    internal async Task<PasswordChangeResult> ChangePasswordAsync(
+        ClaimsPrincipal principal, ChangePasswordRequest request, CancellationToken ct)
     {
         var session = GetSession(principal);
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -134,10 +160,14 @@ public sealed class AuthService(
         var utc = clock.GetUtcNow().UtcDateTime;
         if (user is null || !user.IsActive || user.SecurityVersion != session.Version
             || !await db.AuthSessions.AnyAsync(current => current.Id == session.Id && current.UserId == session.UserId
-                && current.SecurityVersion == session.Version && current.RevokedAtUtc == null && current.ExpiresAtUtc > utc, ct)
-            || passwords.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
+                && current.SecurityVersion == session.Version && current.RevokedAtUtc == null && current.ExpiresAtUtc > utc, ct))
         {
-            return false;
+            return PasswordChangeResult.InvalidSession;
+        }
+
+        if (passwords.VerifyHashedPassword(user, user.PasswordHash, request.CurrentPassword) == PasswordVerificationResult.Failed)
+        {
+            return PasswordChangeResult.IncorrectCurrentPassword;
         }
 
         var store = await FindAuditStoreAsync(ct);
@@ -154,7 +184,7 @@ public sealed class AuthService(
         Audit(store.Id, session.UserId, "Auth.ChangePassword", utc);
         await db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
-        return true;
+        return PasswordChangeResult.Success;
     }
 
     private Task<User?> GetLockedUserAsync(long userId, CancellationToken ct) =>
@@ -203,6 +233,13 @@ public sealed class AuthService(
         long.Parse(principal.FindFirstValue(JwtRegisteredClaimNames.Sub)!, CultureInfo.InvariantCulture),
         long.Parse(principal.FindFirstValue(AccessTokens.SessionClaim)!, CultureInfo.InvariantCulture),
         int.Parse(principal.FindFirstValue(AccessTokens.VersionClaim)!, CultureInfo.InvariantCulture));
+}
+
+internal enum PasswordChangeResult
+{
+    InvalidSession,
+    IncorrectCurrentPassword,
+    Success
 }
 
 public sealed class UnknownUserPassword

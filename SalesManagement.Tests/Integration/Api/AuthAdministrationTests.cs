@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.EventLog;
 using SalesManagement.Contracts.Administration;
 using SalesManagement.Contracts.Authentication;
 using SalesManagement.Contracts.Common;
@@ -34,6 +36,17 @@ public sealed class AuthAdministrationTests
         using var rejected = await SendAsync(http, HttpMethod.Post, Auth + "login",
             new LoginRequest("synthetic", "synthetic"));
         Assert.Equal(HttpStatusCode.BadRequest, rejected.StatusCode);
+    }
+
+    [Fact]
+    public async Task ProfileRequiresAnAuthenticatedSession()
+    {
+        using var factory = new AuthFactory("", TimeProvider.System);
+        using var client = CreateClient(factory, "https");
+        using var anonymous = await SendAsync(client, HttpMethod.Get, Auth + "me");
+        Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using var invalid = await SendAsync(client, HttpMethod.Get, Auth + "me", token: "invalid-test-credential");
+        Assert.Equal(HttpStatusCode.Unauthorized, invalid.StatusCode);
     }
 
     [AuthSqlFact]
@@ -123,6 +136,7 @@ public sealed class AuthAdministrationTests
         using var previous = await SendAsync(client, HttpMethod.Get, Settings, token: admin.AccessToken);
         Assert.Equal(HttpStatusCode.OK, previous.StatusCode);
         var original = await ReadAsync<StoreSettingsResponse>(previous);
+        await AssertProfileAsync(client, admin, AdminUsername, "Admin", adminPermissions, original.Name);
         var marker = "T04 QA " + Guid.NewGuid().ToString("N");
         using var updated = await SendAsync(client, HttpMethod.Patch, Settings,
             new
@@ -190,6 +204,13 @@ public sealed class AuthAdministrationTests
 
         var initial = await LoginAsync(client, username, firstPassword);
         Assert.True(initial.MustChangePassword);
+        using var mustChange = await SendAsync(client, HttpMethod.Get, Auth + "me", token: initial.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, mustChange.StatusCode);
+        using var wrongPassword = await SendAsync(client, HttpMethod.Post, Auth + "change-password",
+            new ChangePasswordRequest("incorrect-current-password", newPassword), initial.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, wrongPassword.StatusCode);
+        using var changeError = System.Text.Json.JsonDocument.Parse(await wrongPassword.Content.ReadAsStringAsync());
+        Assert.Equal("invalid_current_password", changeError.RootElement.GetProperty("code").GetString());
         using var changed = await SendAsync(client, HttpMethod.Post, Auth + "change-password",
             new ChangePasswordRequest(firstPassword, newPassword), initial.AccessToken);
         Assert.Equal(HttpStatusCode.NoContent, changed.StatusCode);
@@ -197,6 +218,15 @@ public sealed class AuthAdministrationTests
         var session = await LoginAsync(client, username, newPassword);
         Assert.False(session.MustChangePassword);
 
+        var profileVerifier = await LoginAsync(client, AdminUsername, adminPassword);
+        using var rolesResponse = await SendAsync(client, HttpMethod.Get, Roles, token: profileVerifier.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, rolesResponse.StatusCode);
+        var roles = await ReadAsync<RoleResponse[]>(rolesResponse);
+        using var settingsResponse = await SendAsync(client, HttpMethod.Get, Settings, token: profileVerifier.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, settingsResponse.StatusCode);
+        var storeName = (await ReadAsync<StoreSettingsResponse>(settingsResponse)).Name;
+        await AssertProfileAsync(client, session, username, "Cashier",
+            roles.Single(role => role.Code == "Cashier").PermissionCodes, storeName);
         await AssertAdministrationForbiddenAsync(client, session.AccessToken);
 
         var refresh = new RefreshRequest(session.RefreshToken);
@@ -238,12 +268,16 @@ public sealed class AuthAdministrationTests
         Assert.Equal("Warehouse", Assert.Single((await ReadAsync<UserResponse>(changedRole)).RoleCodes));
         using var oldRoleAccess = await SendAsync(client, HttpMethod.Get, Users, token: beforeRoleChange.AccessToken);
         Assert.Equal(HttpStatusCode.Unauthorized, oldRoleAccess.StatusCode);
+        using var oldProfile = await SendAsync(client, HttpMethod.Get, Auth + "me", token: beforeRoleChange.AccessToken);
+        Assert.Equal(HttpStatusCode.Unauthorized, oldProfile.StatusCode);
         using var oldRoleRefresh = await SendAsync(client, HttpMethod.Post, Auth + "refresh",
             new RefreshRequest(beforeRoleChange.RefreshToken));
         Assert.Equal(HttpStatusCode.Unauthorized, oldRoleRefresh.StatusCode);
 
         var warehouseSession = await LoginAsync(client, username, newPassword);
         Assert.False(warehouseSession.MustChangePassword);
+        await AssertProfileAsync(client, warehouseSession, username, "Warehouse",
+            roles.Single(role => role.Code == "Warehouse").PermissionCodes, storeName);
         await AssertAdministrationForbiddenAsync(client, warehouseSession.AccessToken);
 
         var resetPassword = CreateFixturePassword();
@@ -264,6 +298,19 @@ public sealed class AuthAdministrationTests
         await AssertUnauthorizedLoginAsync(client, username, resetPassword);
         using var disabledAccess = await SendAsync(client, HttpMethod.Post, Auth + "logout", token: activeSession.AccessToken);
         Assert.Equal(HttpStatusCode.Unauthorized, disabledAccess.StatusCode);
+    }
+
+    private static async Task AssertProfileAsync(HttpClient client, SessionResponse session, string username,
+        string roleCode, IEnumerable<string> permissions, string storeName)
+    {
+        using var response = await SendAsync(client, HttpMethod.Get, Auth + "me", token: session.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var profile = await ReadAsync<SessionProfileResponse>(response);
+        Assert.Equal(username, profile.Username, ignoreCase: true);
+        Assert.False(string.IsNullOrWhiteSpace(profile.DisplayName));
+        Assert.Equal(storeName, profile.StoreName);
+        Assert.Equal(roleCode, Assert.Single(profile.RoleCodes));
+        Assert.Equal(permissions.Order(StringComparer.Ordinal), profile.PermissionCodes.Order(StringComparer.Ordinal));
     }
 
     private static async Task AssertAdministrationForbiddenAsync(HttpClient client, string accessToken)
@@ -326,6 +373,7 @@ public sealed class AuthAdministrationTests
     {
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
+            builder.ConfigureLogging(logging => logging.AddFilter<EventLogLoggerProvider>(_ => false));
             var signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
             builder.ConfigureAppConfiguration((_, configuration) =>
                 configuration.AddInMemoryCollection(new Dictionary<string, string?>

@@ -31,3 +31,10 @@ public sealed record SessionResponse(
 {
     public override string ToString() => nameof(SessionResponse);
 }
+
+public sealed record SessionProfileResponse(
+    string Username,
+    string DisplayName,
+    string StoreName,
+    IReadOnlyList<string> RoleCodes,
+    IReadOnlyList<string> PermissionCodes);

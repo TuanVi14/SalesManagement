@@ -80,4 +80,8 @@ Luồng: mở hóa đơn mới → chọn đối tác (khách lẻ phải đủ 
 
 Đi qua luồng bán/mua/thu/kiểm kê/báo cáo/khôi phục test, các lỗi mạng/permission, kiểm tra bàn phím, DPI, tiếng Việt có dấu, độ dài tên và số tiền lớn, báo cáo in trên máy thật. Mục tiêu người dùng đã được hướng dẫn lập hóa đơn 5 mặt hàng trong 60s theo TEST_PLAN. Không khẳng định đạt trước khi đo.
 
-UI-01 ở T04 là LoginForm tiếng Việt. Người dùng có thể nhập URL HTTPS, kiểm tra trạng thái, đăng nhập, đổi mật khẩu và đăng xuất. Client hiển thị lỗi chứng chỉ và giữ token trong bộ nhớ. Khung điều hướng sau đăng nhập và kiểm thử LAN thuộc T05. Kết quả kiểm tra WinForms được ghi ở [TASKS.md](TASKS.md).
+UI-01 ở T05 dùng LoginForm tiếng Việt với URL HTTPS, nút Kiểm tra kết nối và mật khẩu được che. Người dùng phải hoàn tất đổi mật khẩu bắt buộc và xác thực lại trước khi vào MainForm. Đổi mật khẩu tự nguyện và đăng xuất nằm ở header của MainForm. Phiên hết hiệu lực quay về LoginForm.
+
+MainForm dùng Segoe UI, sidebar xanh đậm và nội dung sáng. Sidebar hiển thị các nhóm được cấp quyền trong Tổng quan, Bán hàng, Mua hàng, Trả hàng, Hàng hóa, Đối tác, Kho hàng, Công nợ, Thu chi, Báo cáo và Hệ thống. Header hiển thị tên cửa hàng, tài khoản và vai trò. Thanh trạng thái hiển thị kết nối, giờ kiểm tra gần nhất, tài khoản và phiên bản. Khu vực nội dung thay đổi khi điều hướng.
+
+UI-02 trong T05 hiển thị dấu `—` cho doanh thu hôm nay, số hóa đơn hôm nay, phải thu, phải trả, hàng sắp hết và giá trị tồn kho theo quyền phù hợp. Các nhóm nghiệp vụ mở màn hình chờ. Số liệu thực, bộ lọc kỳ, làm mới dữ liệu và drill-down của FR-21 thuộc T13. [Kết quả kiểm tra WinForms](TEST_PLAN.md#6-nghiệm-thu-t05)

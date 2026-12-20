@@ -75,3 +75,23 @@ Tạo nhật ký chi tiết khi Codex chạy. Với test lỗi, lưu bước tá
 | TST-16 phần T04 | Windows UI Automation, Kestrel HTTPS loopback, rà soát mã và log | PASS chặn HTTP, từ chối chứng chỉ sai hostname trong WinForms và xác nhận client từ chối chuỗi chứng chỉ chưa tin cậy. Kết nối qua chứng chỉ tin cậy đạt. Log không chứa mật khẩu hoặc token fixture. Desktop gọi API, không có tham chiếu SQL Server. Chưa kiểm cổng SQL từ một PC LAN khác |
 
 Chi tiết build, phạm vi kiểm tra và dữ liệu test nằm trong [TASKS.md](TASKS.md).
+
+## 6. Nghiệm thu T05
+
+Các ca WinForms dùng cửa sổ thật với phản hồi API giả lập. Bộ kiểm thử API chạy độc lập với SQL Server test riêng. Gói publish được chạy như tiến trình loopback ở môi trường `Deployment`, dùng TLS và trust riêng của phép thử. SCM, cấu hình mạng và thiết bị thật cần kiểm riêng.
+
+| Tiêu chí | Trạng thái | Bằng chứng hoặc bước còn lại |
+|---|---|---|
+| UI-01 · Kiểm tra URL, đăng nhập sai/đúng, mở MainForm và quay về LoginForm | PASS | WinForms STA, `DesktopConnectionTests`, hồi quy T04 trên SQL. |
+| UI-02 · Điều hướng và 6 KPI trạng thái chờ | PASS | WinForms STA, Dashboard Admin, ảnh các vai trò. Dữ liệu báo cáo thuộc T13. |
+| Quản lý phiên, đổi mật khẩu, thu hồi, hết hạn và refresh đồng thời | PASS | `DesktopSessionTests`, test cửa sổ quay lại login, `AuthAdministrationTests` có SQL thật. |
+| Menu cho Admin, Cashier, Warehouse và gọi API trực tiếp | PASS | WinForms STA đối chiếu các mục, test `auth/me` và API quản trị 401/403. |
+| Timeout, 401, 403, 429, 5xx và TLS không tin cậy | PASS | Test HTTP client, TLS âm với loopback thật và HTTPS của gói publish. |
+| NFR-06 · Poll không chồng, phân biệt liveness/readiness, mất và phục hồi kết nối | PASS | WinForms STA, `DesktopConnectionTests` và health của bản publish. |
+| 1366×768 ở DPI 100% | PASS | Kích thước cửa sổ MainForm 1366×768, DPI 96 đo trên màn hình 1920×1080. |
+| Màn hình vật lý 1366×768 và DPI 125%, 150% | NOT RUN | Đặt độ phân giải Windows 1366×768 rồi kiểm tra login, menu, header và status ở từng mức scale 100/125/150%. |
+| NFR-07/TST-25 · Publish API và Desktop, API cấu hình Deployment | PASS | Publish Windows x64, API đã chạy HTTPS loopback, `/health/live` và `/health/ready` trả `Healthy`, phiên bản hiển thị trên WinForms. |
+| NFR-06/TST-22 · Kết nối HTTPS hai PC, ngắt Internet khi LAN còn, mất/khôi phục LAN | BLOCKED | Cần PC Windows thứ hai. Dùng quy trình LAN trong README và kiểm cổng SQL từ PC client. |
+| TST-22/TST-25 · Cài, dừng, khởi động lại và gỡ Windows Service, kiểm tra rollback | BLOCKED | Cần phê duyệt thao tác quản trị. Thử trên server test rồi xác nhận tình trạng SCM và hai health endpoint. |
+
+TST-22 phần ghi sổ, idempotency và tra cứu giao dịch, cùng TST-25 phần nâng cấp schema và triển khai đầy đủ, sẽ được nghiệm thu khi các chức năng tương ứng sẵn sàng. T05 chưa đạt điều kiện `DONE` khi còn các ca Windows/LAN/SCM ở trên.

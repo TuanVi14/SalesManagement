@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting.WindowsServices;
 using SalesManagement.Api.Administration;
 using SalesManagement.Api.Authentication;
 using SalesManagement.Infrastructure;
@@ -8,7 +9,32 @@ using SalesManagement.Infrastructure.Administration;
 const string bootstrapArgument = "--bootstrap-admin";
 var bootstrapAdmin = args.Contains(bootstrapArgument, StringComparer.Ordinal);
 var hostArguments = args.Where(argument => argument != bootstrapArgument).ToArray();
-var builder = WebApplication.CreateBuilder(hostArguments);
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = hostArguments,
+    ContentRootPath = WindowsServiceHelpers.IsWindowsService() ? AppContext.BaseDirectory : null
+});
+
+if (builder.Environment.IsEnvironment("Deployment"))
+{
+    var deploymentConfig = builder.Configuration["DeploymentConfig"];
+    if (string.IsNullOrWhiteSpace(deploymentConfig) || !Path.IsPathFullyQualified(deploymentConfig))
+        throw new InvalidOperationException("Deployment requires an absolute DeploymentConfig path.");
+
+    builder.Configuration.AddJsonFile(deploymentConfig, optional: false, reloadOnChange: false);
+    var configuredHosts = builder.Configuration["AllowedHosts"]?
+        .Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var kestrel = builder.Configuration.GetSection("Kestrel");
+    var endpoints = kestrel.GetSection("Endpoints").GetChildren().ToArray();
+    var defaultCertificate = kestrel.GetSection("Certificates:Default");
+    if (configuredHosts is not { Length: > 0 } || configuredHosts.Any(host => host.Contains('*')) ||
+        endpoints.Length == 0 || endpoints.Any(endpoint => !IsDeploymentEndpoint(endpoint, defaultCertificate)))
+    {
+        throw new InvalidOperationException("Deployment requires explicit AllowedHosts, HTTPS endpoints and TLS certificates.");
+    }
+}
+
+builder.Services.AddWindowsService(options => options.ServiceName = "SalesManagementApi");
 
 builder.Services.AddProblemDetails();
 builder.Services.AddControllers();
@@ -18,6 +44,9 @@ builder.Services.AddSalesManagementAuthentication();
 builder.Services.AddSalesManagementAdministration();
 
 var app = builder.Build();
+
+if (app.Environment.IsEnvironment("Deployment") && !app.Services.GetRequiredService<AccessTokens>().IsConfigured)
+    throw new InvalidOperationException("Deployment requires a valid authentication signing key.");
 
 if (bootstrapAdmin)
 {
@@ -60,5 +89,16 @@ app.MapHealthChecks("/health/ready", new HealthCheckOptions
 app.MapControllers();
 
 app.Run();
+
+static bool IsDeploymentEndpoint(IConfigurationSection endpoint, IConfigurationSection defaultCertificate)
+{
+    if (!Uri.TryCreate(endpoint["Url"], UriKind.Absolute, out var url) || url.Scheme != Uri.UriSchemeHttps)
+        return false;
+
+    var endpointCertificate = endpoint.GetSection("Certificate");
+    var certificate = endpointCertificate.Exists() ? endpointCertificate : defaultCertificate;
+    return (!string.IsNullOrWhiteSpace(certificate["Path"]) || !string.IsNullOrWhiteSpace(certificate["Subject"])) &&
+        !certificate.GetValue<bool>("AllowInvalid");
+}
 
 public partial class Program { }

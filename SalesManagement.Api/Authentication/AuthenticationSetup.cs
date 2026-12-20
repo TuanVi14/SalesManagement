@@ -16,6 +16,7 @@ internal static class AuthenticationSetup
 {
     internal const string SessionOnlyPolicy = "AuthenticatedSession";
     internal const string ThrottlePolicy = "AuthPerSource";
+    internal const string UsernameClaim = "preferred_username";
 
     private static readonly string[] Permissions =
     [
@@ -102,7 +103,7 @@ internal static class AuthenticationSetup
             where session.Id == sessionId && session.UserId == userId && session.RevokedAtUtc == null
                 && session.ExpiresAtUtc > now && session.SecurityVersion == version
                 && account.IsActive && account.SecurityVersion == version
-            select new { account.DisplayName, account.MustChangePassword })
+            select new { account.UsernameNormalized, account.DisplayName, account.MustChangePassword })
             .SingleOrDefaultAsync(cancellationToken);
 
         if (user is null)
@@ -114,6 +115,7 @@ internal static class AuthenticationSetup
         var identity = (ClaimsIdentity)claims.Identity!;
         identity.AddClaim(new Claim(ClaimTypes.NameIdentifier, userId.ToString(CultureInfo.InvariantCulture)));
         identity.AddClaim(new Claim(ClaimTypes.Name, user.DisplayName));
+        identity.AddClaim(new Claim(UsernameClaim, user.UsernameNormalized));
         identity.AddClaim(new Claim(AccessTokens.PasswordChangeClaim, user.MustChangePassword ? "true" : "false"));
 
         if (!user.MustChangePassword)
