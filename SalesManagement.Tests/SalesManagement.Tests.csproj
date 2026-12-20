@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SalesManagement.Api\SalesManagement.Api.csproj" />
+    <ProjectReference Include="..\SalesManagement.Infrastructure\SalesManagement.Infrastructure.csproj" />
+    <ProjectReference Include="..\SalesManagement.Core\SalesManagement.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.2" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" Version="10.0.16" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Folder Include="Fixtures\" />
+    <Folder Include="Integration\Api\" />
+    <Folder Include="Integration\Database\" />
+    <Folder Include="Integration\Concurrency\" />
+    <Folder Include="Integration\Security\" />
+    <Folder Include="Unit\Inventory\" />
+    <Folder Include="Unit\Debt\" />
+    <Folder Include="Unit\Cash\" />
+    <Folder Include="Unit\Purchasing\" />
+    <Folder Include="Unit\Sales\" />
+  </ItemGroup>
+
+</Project>

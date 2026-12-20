@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Authentication\" />
+    <Folder Include="Catalog\" />
+    <Folder Include="Inventory\" />
+    <Folder Include="Debt\" />
+    <Folder Include="Cash\" />
+    <Folder Include="Administration\" />
+    <Folder Include="Reports\" />
+    <Folder Include="Purchasing\" />
+    <Folder Include="Sales\" />
+  </ItemGroup>
+
+</Project>

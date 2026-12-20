@@ -1,0 +1,163 @@
+# SalesManagement — Phần mềm quản lý bán hàng
+
+Bộ đặc tả phát triển v0.1.0 | Solution, cơ sở dữ liệu và xác thực T01–T04
+
+## Mục tiêu
+
+Phần mềm Desktop Windows phục vụ nội bộ một cửa hàng nhỏ đa ngành, nhiều máy dùng chung dữ liệu trong mạng LAN. Tái hiện nghiệp vụ tham chiếu từ 23 ảnh WESTSOFT 6.0 với giao diện, thương hiệu và dữ liệu mẫu riêng. Mục tiêu đầu tiên là MVP chạy ổn định, sau đó phát triển các mục menu còn lại.
+
+Khuyến nghị hiện tại: PILOT. Kiến trúc đề xuất C# + .NET 10 LTS + WinForms + ASP.NET Core Web API + EF Core + SQL Server 2025 Express, một server nội bộ. Mất Internet vẫn làm việc khi LAN/server còn hoạt động. Mất LAN hoặc server thì không ghi sổ offline trong MVP.
+
+## Bắt đầu với Codex
+
+Giải nén 10 tệp Markdown vào thư mục gốc của repository mới hoặc repository đúng dự án. Giữ các tài liệu cùng cấp để liên kết tương đối hoạt động. Cho Codex đọc AGENTS.md và chạy nhiệm vụ T01 trong TASKS.md; mở từng nhóm nhiệm vụ tiếp theo khi phụ thuộc đã đạt. Không yêu cầu tạo toàn bộ 48 chức năng trong một lần.
+
+Prompt mẫu:
+
+> Hãy đọc AGENTS.md, README.md và các tài liệu được liên kết. Kiểm tra repository hiện có và môi trường. Thực hiện T01 rồi T02 nếu điều kiện cho phép, tuân thủ phạm vi MVP và tiêu chí nghiệm thu. Tạo mã, cấu hình, migration hoặc kiểm thử đúng nhiệm vụ. Chạy những kiểm thử khả dụng, cập nhật TASKS.md bằng kết quả thực tế. Không đánh dấu phần chưa chạy trên Windows/LAN là đã đạt và không dùng dữ liệu thật.
+
+## Danh mục tài liệu
+
+| Tệp | Vai trò |
+|---|---|
+| [AGENTS.md](AGENTS.md) | Quy trình và quy tắc làm việc |
+| [SRS.md](SRS.md) | Yêu cầu chức năng, phi chức năng, bản đồ 48 mục |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Cấu trúc hệ thống, API, triển khai, bảo mật |
+| [DATABASE.md](DATABASE.md) | Mô hình dữ liệu logic, kiểu, khóa và chỉ mục |
+| [BUSINESS_RULES.md](BUSINESS_RULES.md) | Quy tắc nghiệp vụ, công thức, tình huống biên |
+| [UI_SPEC.md](UI_SPEC.md) | Màn hình, luồng thao tác và trạng thái |
+| [ROADMAP.md](ROADMAP.md) | Mốc, nguồn lực, rủi ro, tiêu chí quyết định |
+| [TEST_PLAN.md](TEST_PLAN.md) | Ca kiểm thử, ngưỡng nghiệm thu |
+| [TASKS.md](TASKS.md) | Backlog theo phụ thuộc và kết quả thực hiện |
+
+## Dữ kiện và mặc định chưa kiểm chứng
+
+| Nội dung | Trạng thái |
+|---|---|
+| Windows Desktop, sử dụng nội bộ, đa ngành, nhiều PC trong một cửa hàng | Đã xác nhận |
+| Codex là công cụ triển khai chính, chủ dự án có kiến thức lập trình cơ bản | Đã xác nhận |
+| 23 ảnh tham chiếu, 5 phân hệ, 48 mục menu | Đã nhận diện |
+| Ngân sách, thiết bị, số PC đồng thời, khối lượng giao dịch, thời hạn | Chưa xác định |
+| Chuyển dữ liệu WESTSOFT cũ | Chưa xác định; MVP hỗ trợ nhập danh mục, tồn/nợ/số dư quỹ đầu kỳ từ CSV/Excel; chưa cam kết nhập lịch sử |
+| Một kho mặc định, hỗ trợ nhiều mã kho để mở rộng; một cửa hàng; 3 vai trò | Mặc định đề xuất |
+| Giá vốn bình quân gia quyền liên hoàn, không âm kho, số tiền VND, nhập liệu số lẻ | Mặc định đề xuất; đối chiếu thực tế |
+| Không ghi sổ lùi ngày trước lần phát sinh đã ghi của sản phẩm/kho; xử lý bằng chứng từ hiện tại | Mặc định MVP nhằm giữ giá vốn nhất quán; kiểm chứng |
+| Phương thức tiền mặt và chuyển khoản; không tích hợp ngân hàng; theo dõi số dư riêng | Mặc định đề xuất |
+| Phiếu bán hàng nội bộ, không cam kết đáp ứng nghiệp vụ hóa đơn điện tử/kế toán thuế | Phạm vi MVP; kiểm tra nghĩa vụ áp dụng trước sử dụng thực tế |
+| Tải thử 5 người dùng đồng thời, 10.000 hàng hóa, 100.000 dòng chứng từ | Mục tiêu thử nghiệm, điều chỉnh theo thiết bị |
+
+## Môi trường cần thiết khi triển khai mã
+
+- Máy Windows phù hợp với .NET SDK 10, WinForms và SQL Server 2025 Express. Kiểm tra hệ điều hành, RAM, dung lượng và hỗ trợ Microsoft trước khi cài.
+- Visual Studio hỗ trợ .NET 10 hoặc công cụ dòng lệnh tương ứng; Git; SQL Server Express và công cụ quản trị SQL tùy chọn.
+- Server có tên/IP ổn định trên LAN, cấu hình HTTPS với chứng chỉ tin cậy tại máy khách, tài khoản dịch vụ riêng, firewall chỉ mở cổng API nội bộ. Không để cổng DB công khai.
+- Thiết bị lưu backup tách khỏi ổ chứa dữ liệu chính; máy in thực tế cho nghiệm thu.
+
+## Build và chạy trên Windows
+
+```powershell
+dotnet --info
+dotnet restore SalesManagement.sln
+dotnet build SalesManagement.sln -c Release --no-restore
+dotnet test SalesManagement.sln -c Release --no-build --no-restore
+dotnet run --project SalesManagement.Api
+dotnet run --project SalesManagement.Desktop
+```
+
+Các project nằm ở thư mục gốc và được nhóm trong solution theo `src` và `tests`. Dùng .NET SDK 10 trên Windows để build cả WinForms. Chạy `powershell -File scripts/verify.ps1` để restore, build và test liên tiếp. Nếu dùng SDK giải nén riêng, truyền thêm `-Dotnet '<đường dẫn tới dotnet.exe>'`.
+
+## Kết nối SQL Server phát triển
+
+Instance phát triển là `TUAN-VI\MSI`, SQL Server 2022 Developer theo thông tin môi trường. Chỉ API cần cấu hình kết nối. Ví dụ dùng Windows Authentication trong phiên PowerShell chạy API:
+
+```powershell
+$env:ConnectionStrings__SalesManagement = 'Server=TUAN-VI\MSI;Database=SalesManagement;Integrated Security=True;Encrypt=True;TrustServerCertificate=False;Connect Timeout=5'
+dotnet run --project SalesManagement.Api --launch-profile https
+```
+
+Tài khoản chạy API phải có quyền trên database. Chứng chỉ của SQL Server cần có tên máy chủ phù hợp và chuỗi chứng chỉ được máy chạy API tin cậy. Kiểm tra `GET /health/live` và `GET /health/ready` qua URL HTTPS in khi API khởi động. Readiness trả 503 nếu cấu hình hoặc kết nối DB chưa sẵn sàng. Xem [quy trình quản lý schema](DATABASE.md#6-migration--kiểm-thử) trước khi chạy bất kỳ script SQL nào. Cấu hình từng môi trường và lưu thông tin xác thực ngoài repo.
+
+### Cấu hình chứng chỉ SQL Server
+
+Ngày 20/12/2026, sau khi chủ dự án cài chứng chỉ và khởi động lại `TUAN-VI\MSI`, kết nối SQL Server 2022 Developer `16.0.1000.6` đã qua xác minh. SQLCMD báo `encrypt_option=TRUE` trên TCP và ca EF Core đọc được catalog của `SalesManagement`. Kestrel trên HTTP loopback trả 200 cho cả `/health/live` và `/health/ready`, với kết nối API đến SQL Server vẫn dùng TLS có xác minh.
+
+`Encrypt=True` yêu cầu kết nối mã hóa. `TrustServerCertificate=False` giữ xác minh tên máy chủ, thời hạn và chuỗi CA. Trước khi cài chứng chỉ, SQL Server dùng chứng chỉ tự sinh và client báo `The certificate chain was issued by an authority that is not trusted`. [Chẩn đoán lỗi chứng chỉ của Microsoft](https://learn.microsoft.com/en-us/troubleshoot/sql/database-engine/connect/error-message-when-you-connect)
+
+Sau khi chủ hệ thống xác nhận chứng chỉ và thời điểm bảo trì:
+
+1. Chuẩn bị chứng chỉ do CA tin cậy cấp với EKU `Server Authentication`, `KeySpec=AT_KEYEXCHANGE`, khóa riêng và SAN khớp tên DNS trong `Server=`. Nếu chứng chỉ chỉ có FQDN, dùng `Server=<FQDN>\MSI` trong chuỗi kết nối. `MSI` là tên instance và phần SAN là tên máy chủ. [Yêu cầu chứng chỉ SQL Server](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/certificate-requirements?view=sql-server-ver16)
+2. Cài chứng chỉ vào `Local Computer > Personal` trên máy SQL và cấp quyền đọc khóa riêng cho `NT Service\MSSQL$MSI`. Cài CA gốc và CA trung gian vào kho tương ứng trên máy chạy API hoặc máy chạy kiểm thử. [Hướng dẫn cài đặt chứng chỉ](https://learn.microsoft.com/en-us/sql/database-engine/configure-windows/configure-sql-server-encryption?view=sql-server-ver16)
+3. Trong SQL Server Configuration Manager, chọn `SQL Server Network Configuration > Protocols for MSI > Properties > Certificate`, chọn chứng chỉ rồi khởi động lại riêng `SQL Server (MSI)` trong thời gian đã duyệt. Xem `ERRORLOG` để xác nhận chứng chỉ được nạp. Kết nối lại với `Encrypt=True` và `TrustServerCertificate=False`, sau đó kiểm tra `/health/ready` trả 200.
+
+### Đối chiếu catalog hiện hữu
+
+Đặt `SALESMANAGEMENT_TEST_SQL_CONNECTION` trong phiên PowerShell chạy test. Ca `SqlServerCatalogTests` chỉ dùng `SELECT` trên system catalog để đối chiếu các cột của 35 bảng và 5 view trong model. Ca này đối chiếu tên cột cho view, và kiểm thêm kiểu, độ dài, precision, scale và nullability cho bảng. Tài khoản kiểm thử cần thấy metadata của schema. Khi biến chưa được đặt, bộ test mặc định bỏ qua ca SQL live.
+
+```powershell
+$env:SALESMANAGEMENT_TEST_SQL_CONNECTION = $env:ConnectionStrings__SalesManagement
+dotnet test SalesManagement.Tests -c Release --filter FullyQualifiedName~SqlServerCatalogTests
+```
+
+## T04 · Xác thực và quản trị
+
+API dùng `Auth__SigningKeyBase64` để ký access token. Cấp một khóa ngẫu nhiên tối thiểu 32 byte cho từng môi trường và lưu trong kho bí mật của máy chủ. Với một phiên PowerShell phát triển tạm thời, có thể đặt khóa vào môi trường của tiến trình mà không in ra màn hình:
+
+```powershell
+$key = [byte[]]::new(32)
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+try {
+    $rng.GetBytes($key)
+    $env:Auth__SigningKeyBase64 = [Convert]::ToBase64String($key)
+} finally {
+    $rng.Dispose()
+    [Array]::Clear($key, 0, $key.Length)
+}
+```
+
+### Khởi tạo quản trị viên đầu tiên
+
+Chạy lệnh trên máy chủ với chuỗi kết nối trỏ đúng database đã bootstrap schema SQL. Tác vụ CLI thu nhận mật khẩu qua môi trường của tiến trình. Dùng kho bí mật hoặc lời nhắc cục bộ để đặt biến mật khẩu, tránh gõ mật khẩu vào lệnh có lưu lịch sử. API chạy bình thường không tự tạo tài khoản.
+
+```powershell
+$env:Auth__BootstrapUsername = '<tên đăng nhập>'
+$env:Auth__BootstrapDisplayName = '<tên hiển thị>'
+$env:Auth__BootstrapStoreName = '<tên cửa hàng nếu chưa có>'
+$secret = Read-Host 'Mật khẩu khởi tạo' -AsSecureString
+try {
+    $env:Auth__BootstrapPassword = [Net.NetworkCredential]::new('', $secret).Password
+    dotnet run --project SalesManagement.Api --no-launch-profile -- --bootstrap-admin
+} finally {
+    Remove-Item Env:Auth__BootstrapPassword -ErrorAction SilentlyContinue
+    $secret.Dispose()
+}
+```
+
+Tài khoản mới phải đổi mật khẩu ở lần đăng nhập đầu. Sau đó có thể tạo tài khoản, gán một trong ba vai trò, đổi trạng thái hoặc đặt lại mật khẩu qua API quản trị. Desktop nhận URL HTTPS của API tại màn hình đăng nhập. Dùng tên máy khớp chứng chỉ API, với chuỗi chứng chỉ được Windows tin cậy. Chứng chỉ HTTPS API và chứng chỉ TLS SQL Server phục vụ hai kết nối riêng.
+
+`SALESMANAGEMENT_API_URL` đặt địa chỉ HTTPS ban đầu cho WinForms. T04 hỗ trợ kiểm tra kết nối, đăng nhập, đổi mật khẩu và đăng xuất. API Settings cho phép Admin sửa tên, địa chỉ và điện thoại cửa hàng. VND và múi giờ chỉ đọc ở giai đoạn này.
+
+### Kiểm thử T04 trên SQL Server
+
+Bootstrap schema SQL vào một database test mới có tiền tố `SalesManagement_T04_` theo quy trình tại [DATABASE.md](DATABASE.md#nghiệm-thu-trên-database-thử-nghiệm). Bộ test tự tạo Admin giả lập cùng tài khoản thử nghiệm trên database này. Dùng mật khẩu fixture tổng hợp riêng và giữ cùng giá trị cho các lần chạy lại trên cùng database. Test xác minh database đích trước khi ghi và giữ kiểm tra TLS.
+
+```powershell
+$env:SALESMANAGEMENT_AUTH_TEST_SQL_CONNECTION = '<chuỗi kết nối database test có TLS xác minh>'
+# Đặt SALESMANAGEMENT_AUTH_TEST_ADMIN_PASSWORD qua kho bí mật hoặc Read-Host -AsSecureString.
+dotnet test SalesManagement.Tests -c Release --filter FullyQualifiedName~AuthAdministrationTests
+```
+
+## Nguồn kỹ thuật tham khảo
+
+Tài liệu chính thức đã dùng để lựa chọn công nghệ (tra cứu 17/12/2026).
+
+- [.NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy)
+- [.NET SDK và phiên bản Visual Studio tương thích](https://learn.microsoft.com/en-us/dotnet/core/porting/versioning-sdk-msbuild-vs)
+- [Windows Forms overview](https://learn.microsoft.com/en-us/dotnet/desktop/winforms/overview)
+- [SQL Server 2025 editions and features](https://learn.microsoft.com/en-us/sql/sql-server/editions-and-components-of-sql-server-2025)
+- [EF Core transactions](https://learn.microsoft.com/en-us/ef/core/saving/transactions)
+- [EF Core concurrency conflicts](https://learn.microsoft.com/en-us/ef/core/saving/concurrency)
+- [Xác minh chứng chỉ SQL Server trong Microsoft.Data.SqlClient](https://learn.microsoft.com/en-us/sql/connect/ado-net/encryption-and-certificate-validation)
+- [ASP.NET Core Windows Service](https://learn.microsoft.com/en-us/aspnet/core/host-and-deploy/windows-service?view=aspnetcore-10.0)
+- [Appropriate uses for SQLite](https://www.sqlite.org/whentouse.html)
+
+Chưa kiểm chứng tính tương thích phần cứng, máy in, mạng LAN, chi phí hoặc số liệu cửa hàng. Các tài liệu là baseline thiết kế; cập nhật khi biết thêm dữ kiện và khi triển khai thực nghiệm.

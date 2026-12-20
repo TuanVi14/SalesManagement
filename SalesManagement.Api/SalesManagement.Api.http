@@ -1,0 +1,9 @@
+@SalesManagement.Api_HostAddress = https://localhost:7204
+
+GET {{SalesManagement.Api_HostAddress}}/health/live
+
+###
+
+GET {{SalesManagement.Api_HostAddress}}/health/ready
+
+###

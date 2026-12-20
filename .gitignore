@@ -1,0 +1,17 @@
+.vs/
+[Bb]in/
+[Oo]bj/
+TestResults/
+*.user
+*.suo
+.env
+.env.*
+!.env.example
+*.pfx
+*.p12
+*.pvk
+*.key
+*.bak
+*.mdf
+*.ldf
+appsettings.Local.json

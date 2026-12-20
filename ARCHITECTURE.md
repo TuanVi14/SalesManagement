@@ -1,0 +1,119 @@
+# Kiến trúc kỹ thuật
+
+SM-ARC | v0.1.0 | 17/12/2026 | Baseline đề xuất
+
+## 1. Quyết định kiến trúc
+
+| ID | Quyết định | Lý do và đánh đổi |
+|---|---|---|
+| ADR-01 | WinForms .NET 10 LTS | Giao diện bảng và biểu mẫu, dễ tạo nhanh; tùy biến sâu tốn thời gian hơn WPF. |
+| ADR-02 | ASP.NET Core REST API đơn khối theo module | Một dịch vụ tập trung quy tắc nghiệp vụ và phân quyền; cần cấu hình HTTPS, vận hành server. |
+| ADR-03 | SQL Server trên cùng máy với API. Phát triển trên SQL Server 2022 Developer `TUAN-VI\MSI`, SQL Server 2025 Express là đề xuất triển khai. | Kiểm soát giao dịch đồng thời và hỗ trợ Windows. Kiểm tra giới hạn tài nguyên, OS và điều kiện cấp phép trước khi triển khai. |
+| ADR-04 | EF Core, SQL operation nguyên tử nơi cần khóa | CRUD thuận tiện; nghiệp vụ kho phải kiểm soát cạnh tranh rõ ràng. |
+| ADR-05 | Online trong LAN, không đồng bộ offline | Giảm xung đột; server/LAN là điểm phụ thuộc. Nháp chưa ghi sổ có thể giữ trong bộ nhớ. |
+| ADR-06 | Ledger append-only và projection số dư | Audit, báo cáo theo kỳ, đối chiếu thuận tiện; phải đảm bảo transaction đồng nhất. |
+| ADR-07 | HTTPS + xác thực tài khoản nội bộ + authorization server | Bảo vệ dữ liệu và phân quyền; cần cài chứng chỉ tin cậy và quản lý tài khoản. |
+
+## 2. Topology triển khai
+
+```mermaid
+flowchart TD
+  A["PC bán hàng"] -->|HTTPS LAN| S["API trên Windows"]
+  B["PC kho"] -->|HTTPS LAN| S
+  C["PC quản lý"] -->|HTTPS LAN| S
+  S --> D["SQL Server Express"]
+  S --> E["Dịch vụ sao lưu"]
+  E --> F["Thiết bị lưu bản sao"]
+```
+
+Server vật lý có thể là máy chính sẵn có nếu đủ ổn định và dung lượng, có địa chỉ LAN ổn định. SQL chỉ lắng nghe nội bộ server hoặc giới hạn kết nối cục bộ, không truy cập trực tiếp từ Desktop. Client URL cấu hình, API port do cài đặt chọn (ví dụ 7443), firewall mạng riêng chỉ cho các máy/subnet được phép; không port-forward Internet. Cert khớp hostname, được cài trust đúng cách ở máy khách. Không hard-code IP, mật khẩu hoặc bỏ xác minh TLS. Không cần cloud trong MVP.
+
+## 3. Solution và quan hệ phụ thuộc
+
+```text
+SalesManagement.sln
+AGENTS.md ... README.md
+src/
+  SalesManagement.Desktop/      # WinForms, navigation, presenters, API client
+  SalesManagement.Api/          # endpoints, auth, middleware, DI, background worker
+  SalesManagement.Core/         # domain, use cases, interfaces, business rules
+  SalesManagement.Infrastructure/ # EF, migrations, persistence, backup services
+  SalesManagement.Contracts/    # DTO & API contract, error codes
+tests/
+  SalesManagement.Tests/        # unit, integration, test fixtures
+```
+
+Desktop -> Contracts; Api -> Core, Contracts và Infrastructure (composition root); Infrastructure -> Core; Core không phụ thuộc giao diện/ORM; Tests tùy loại. DTO khác entity. Tách domain theo Catalog, Sales, Purchasing, Inventory, ReceivablesPayables, Cash, Reporting, Administration. Không xây microservices, event broker hoặc framework CQRS riêng trong MVP. UI không chứa chuỗi kết nối SQL.
+
+Các project hiện nằm cùng cấp với solution. Các thư mục `src` và `tests` là nhóm trong solution. Infrastructure ánh xạ baseline SQL v0.1.1 qua EF Core 10.0.16. Schema được quản lý bằng script SQL có phiên bản. [DATABASE.md](DATABASE.md#6-migration--kiểm-thử)
+
+## 4. API dự kiến (/api/v1)
+
+JSON UTF-8, ngày kinh doanh ISO 8601 YYYY-MM-DD, thời điểm UTC có offset Z, số decimal, tiền VND; API không tin số tổng từ client, dùng mã định danh UUID cho khóa yêu cầu retry và khóa entity dạng bigint (JSON biểu diễn số nguyên an toàn hoặc chuỗi nếu cần). Danh sách phân trang page/pageSize mặc định 1/50 tối đa 200; sort whitelist; search theo mã/tên/barcode; filter có phạm vi quyền. Error dùng ProblemDetails với code ổn định, traceId và fieldErrors; không tiết lộ SQL stacktrace. Auth 401, thiếu quyền 403, không tồn tại 404, dữ liệu nghiệp vụ sai 422, xung đột/thiếu tồn thay đổi 409, 503 khi dịch vụ phụ thuộc không sẵn sàng. Tạo thành công 201 hoặc 200 với bản ghi cũ nếu retry cùng khóa; GET không thay đổi dữ liệu.
+
+| Endpoint | Phương thức và nghiệp vụ |
+|---|---|
+| /auth/login, /auth/refresh, /auth/logout, /auth/change-password | POST; phiên đăng nhập, refresh rotation/revoke |
+| /users, /users/{id}, /users/{id}/reset-password, /roles | GET/POST/PATCH theo chức năng. Các thao tác yêu cầu `UserAdmin` |
+| /settings | GET/PATCH thông tin cửa hàng với `SettingsWrite` |
+| /products, /units, /product-groups | GET/POST/PATCH; id; vô hiệu thay xóa |
+| /partners, /partner-groups, /warehouses | GET/POST/PATCH; id |
+| /stock/availability | GET theo warehouseId, productId; thông tin tồn và thời điểm |
+| /documents | GET/POST nháp với docType; filter; POST tạo nháp |
+| /documents/{id} | GET/PATCH nháp; rowVersion/If-Match |
+| /documents/{id}/post, /documents/{id}/void | POST với Idempotency-Key, expectedVersion, lý do hủy |
+| /documents/{id}/print-data | GET dữ liệu in từ snapshot, theo quyền |
+| /payments | GET/POST nháp thu/chi (allocations tùy loại) |
+| /payments/{id}/post, /payments/{id}/void | POST; như chứng từ |
+| /inventory-counts | GET/POST/PATCH nháp kiểm kê |
+| /inventory-counts/{id}/post | POST admin; kiểm tra snapshot/expectedVersion |
+| /opening-batches, /imports | POST xem trước, GET lỗi theo dòng |
+| /opening-batches/{id}/post, /imports/{id}/commit | POST admin với idempotency |
+| /reports/stock-summary, /reports/stock-ledger | GET kỳ/kho/mặt hàng |
+| /reports/debt-summary, /reports/debt-ledger, /reports/cash-ledger | GET kỳ/đối tác/chiều/phương thức |
+| /reports/sales, /reports/purchases, /reports/gross-profit, /reports/dashboard | GET kỳ/filter theo quyền |
+| /admin/backups, /admin/reconciliation, /admin/audit | GET; POST yêu cầu backup/đối chiếu admin; restore theo quy trình tách khỏi API công cộng |
+| /health/live, /health/ready | GET thông tin tối thiểu; readiness check DB |
+
+Ví dụ lệnh ghi sổ client gửi `POST /api/v1/documents/123/post`, header `Idempotency-Key: <UUID>` và body `{"expectedVersion":"<rowversion-base64>"}`. Server xác minh version, snapshot giá/đơn vị, quyền, đối tác, hạn nợ, tồn kho, tiền; trả `{"id":123,"number":"BH-2026-000001","status":"Posted","total":1750000,"paid":500000,"outstanding":1250000}` (minh họa). Khi phản hồi mất, client giữ key gốc, hỏi lại trạng thái bằng GET hoặc retry POST cùng key, không sinh key mới cho cùng ý định. Cùng key nhưng khác payload => 409 IDEMPOTENCY_MISMATCH.
+
+## 5. Xử lý đồng thời và transaction
+
+- Một request post/void giữ transaction DB xuyên suốt số chứng từ, idempotency, tài liệu, ledger, allocations và projections. Server phát số từ counter theo docType/năm trong transaction; duplicate key DB là hàng rào cuối. Transaction đủ ngắn; không gọi máy in hoặc external I/O trong transaction.
+- Dùng SQL Server row lock/update lock trên các dòng stock balance theo thứ tự (warehouseId, productId), đọc và kiểm tra số dư dưới lock, cập nhật condition `QuantityBase >= required`, tính giá vốn dưới cùng lock. Tạo dòng balance thiếu dưới ràng buộc unique; xử lý race bằng retry transaction có giới hạn. Khóa các dòng payable/receivable và cash account theo thứ tự ổn định; kiểm tra amount và business date. Tính toán giá vốn tập trung. Không dùng SELECT tự do rồi ghi số dư cũ.
+- RowVersion cho stale draft/catalog/projection; nếu xung đột trả 409, UI tải lại và yêu cầu quyết định. Deadlock/transient failure retry toàn transaction với cùng key; unique constraint và lưu request hash/result cùng transaction. Không retry vô hạn.
+- Ledger chỉ thêm phát sinh; reversal tham chiếu nguồn. Cùng kỳ/bộ lọc phải đọc transaction nhất quán (snapshot hoặc truy vấn tổng hợp nhất quán). Báo cáo dùng sổ, không suy ra doanh thu từ tiền thu.
+- Hành vi khi lỗi giữa các bước: rollback, log traceId, không hiện thành công. In thất bại sau commit chỉ cho in lại từ snapshot, không lập chứng từ mới.
+
+## 6. Authentication, quyền và dữ liệu nhạy cảm
+
+Dùng cơ chế ASP.NET Core Identity/password hashing chuẩn hoặc thư viện tương đương, refresh token ngẫu nhiên có hash trong DB, access token sống ngắn (đề xuất 15 phút), refresh hết hạn và quay vòng khi dùng (đề xuất 8h một ca, kiểm chứng). Đăng nhập sai nhiều lần rate-limit/lockout theo tài khoản và nguồn phù hợp; thông báo chung, admin reset mật khẩu, đổi mật khẩu ban đầu bắt buộc. Không có mật khẩu admin mặc định công khai. Kiểm tra trạng thái user/permission version ở mỗi yêu cầu nhạy cảm, revoke phiên khi vô hiệu/đổi quyền. Chỉ giữ token trong bộ nhớ máy khách hoặc Windows credential storage nếu cần, mặc định không lưu mật khẩu. Không ghi token vào log.
+
+| Nhóm quyền | Admin | Cashier | Warehouse |
+|---|---|---|---|
+| CatalogRead | Có | Có | Có |
+| CatalogWrite, OpeningPost | Có | Không | Không |
+| SalePost, SaleReturnPost | Có | Có (trả trong phạm vi được cấp) | Không |
+| PurchasePost, PurchaseReturnPost | Có | Không | Có |
+| CashReceiptPost | Có | Có với phân bổ bán hàng | Không |
+| CashExpensePost | Có | Không | Không |
+| InventoryRead, InventoryCountDraft | Có | Chỉ đọc số lượng | Có |
+| InventoryAdjustPost, VoidDocument | Có | Không | Không |
+| DebtReadAll, CashReport, ProfitReport, CostRead | Có | Không (chỉ số nợ cần cho giao dịch được phép) | Không |
+| UserAdmin, BackupManage, AuditRead, SettingsWrite | Có | Không | Không |
+
+Server enforce permission ở endpoint và service, hạn chế trường giá vốn trong DTO, không cho client lựa chọn userId ghi sổ, quyền không được tự cấp. Cấu hình tài khoản DB riêng quyền tối thiểu; quản lý migration bằng tài khoản khác; giới hạn quyền đọc backup. Log có traceId, userId và error code; tránh PII không cần thiết.
+
+T04 cấp JWT access token tối đa 15 phút và refresh token có thời hạn tuyệt đối 8 giờ. Refresh tạo phiên mới và thu hồi phiên cũ trong một transaction. API kiểm tra phiên, trạng thái tài khoản và `SecurityVersion`, rồi lấy quyền từ SQL Server. Đăng nhập sai 5 lần khóa đăng nhập 15 phút. Login, refresh và đổi mật khẩu có giới hạn 30 yêu cầu mỗi phút theo địa chỉ nguồn. Tài khoản buộc đổi mật khẩu chỉ dùng phiên để đổi mật khẩu hoặc đăng xuất cho tới khi hoàn tất. API audit chỉ đọc với `AuditRead`.
+
+CLI `--bootstrap-admin` chạy trên máy chủ, lấy mật khẩu do người vận hành cung cấp và tạo Admin đầu tiên trong transaction. Quy trình dùng seed `Admin`, `Cashier`, `Warehouse` và 21 quyền hiện hữu. Các yêu cầu nghiệp vụ và xác thực qua HTTPS. Health có thể chạy trên HTTP loopback để phục vụ kiểm tra tiến trình cục bộ. [Xác minh JWT Bearer trong ASP.NET Core](https://learn.microsoft.com/en-us/aspnet/core/security/authentication/configure-jwt-bearer-authentication?view=aspnetcore-10.0)
+
+## 7. Vận hành
+
+- Dev/test/prod cấu hình riêng, migration versioned; chạy test DB SQL Server rồi sao lưu và thử nâng cấp trên bản copy trước khi deploy DB thật.
+- ASP.NET Core Windows Service khởi động tự động khi server reboot; dùng account dịch vụ ít quyền. `/health/live` kiểm tra API. `/health/ready` kiểm tra SQL Server và trả 503 nếu kết nối chưa sẵn sàng. Phiên TLS từ API đến SQL Server xác minh chứng chỉ máy chủ. [Hướng dẫn cấu hình TLS SQL Server](README.md#cấu-hình-chứng-chỉ-sql-server)
+- Backup ngày vào ổ khác, copy sang thiết bị bảo vệ/offsite nếu được phép; mục tiêu ít nhất 7 bản ngày và 4 bản tuần (đề xuất, điều chỉnh dung lượng); backup thất bại cảnh báo. Verify/restore thực tế định kỳ; không coi chỉ có file backup là phục hồi thành công.
+- Restore trong chế độ bảo trì, dừng ghi, xác minh backup/schema, backup trạng thái trước restore, restore ra DB thử, đối chiếu ledger/số dư, chỉ chuyển DB sản xuất khi được phép. Tài liệu hóa RPO/RTO thực đo.
+- Update server và client theo API version, backup trước migration; kiểm tra phiên bản client tương thích, rollback ứng dụng khi DB vẫn tương thích, nếu không lập phương án khôi phục dữ liệu có kiểm soát. Chứng từ đã lưu không được in hoặc tái tạo lặp khi mạng lỗi.
+
+Nghiệm thu kỹ thuật theo TEST_PLAN.md và ROADMAP G3–G5. Xem TASKS.md để biết kết quả kiểm thử và trạng thái triển khai đã xác minh.

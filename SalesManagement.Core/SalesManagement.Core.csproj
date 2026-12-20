@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Folder Include="Domain\Entities\" />
+    <Folder Include="Domain\Enums\" />
+    <Folder Include="Domain\ValueObjects\" />
+    <Folder Include="Features\Catalog\" />
+    <Folder Include="Features\Inventory\" />
+    <Folder Include="Features\Cash\" />
+    <Folder Include="Features\Administration\" />
+    <Folder Include="Features\Reporting\" />
+    <Folder Include="Features\ReceivablesPayables\" />
+    <Folder Include="Features\Purchasing\" />
+    <Folder Include="Features\Sales\" />
+    <Folder Include="Interfaces\" />
+    <Folder Include="BusinessRules\" />
+    <Folder Include="Exceptions\" />
+    <Folder Include="Common\" />
+  </ItemGroup>
+
+</Project>
