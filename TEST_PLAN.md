@@ -88,10 +88,10 @@ Các ca WinForms dùng cửa sổ thật với phản hồi API giả lập. B�
 | Menu cho Admin, Cashier, Warehouse và gọi API trực tiếp | PASS | WinForms STA đối chiếu các mục, test `auth/me` và API quản trị 401/403. |
 | Timeout, 401, 403, 429, 5xx và TLS không tin cậy | PASS | Test HTTP client, TLS âm với loopback thật và HTTPS của gói publish. |
 | NFR-06 · Poll không chồng, phân biệt liveness/readiness, mất và phục hồi kết nối | PASS | WinForms STA, `DesktopConnectionTests` và health của bản publish. |
-| 1366×768 ở DPI 100% | PASS | Kích thước cửa sổ MainForm 1366×768, DPI 96 đo trên màn hình 1920×1080. |
-| Màn hình vật lý 1366×768 và DPI 125%, 150% | NOT RUN | Đặt độ phân giải Windows 1366×768 rồi kiểm tra login, menu, header và status ở từng mức scale 100/125/150%. |
-| NFR-07/TST-25 · Publish API và Desktop, API cấu hình Deployment | PASS | Publish Windows x64, API đã chạy HTTPS loopback, `/health/live` và `/health/ready` trả `Healthy`, phiên bản hiển thị trên WinForms. |
-| NFR-06/TST-22 · Kết nối HTTPS hai PC, ngắt Internet khi LAN còn, mất/khôi phục LAN | BLOCKED | Cần PC Windows thứ hai. Dùng quy trình LAN trong README và kiểm cổng SQL từ PC client. |
-| TST-22/TST-25 · Cài, dừng, khởi động lại và gỡ Windows Service, kiểm tra rollback | BLOCKED | Cần phê duyệt thao tác quản trị. Thử trên server test rồi xác nhận tình trạng SCM và hai health endpoint. |
+| 1366×768 ở DPI 100% | PASS | T05.2 chạy WinForms thực trên màn hình 1366×768, vùng làm việc 1366×720, DPI 96 ở cả LoginForm và MainForm. Có ảnh từ hai form. |
+| Màn hình vật lý 1366×768 và DPI 125%, 150% | BLOCKED | Ở lần thử 125%, Windows và WinForms cùng trả DPI 96 thay vì 120 nên ca dừng ở bước xác minh môi trường. Chưa chạy 150% thật. Ba ca bố cục theo kích thước logic và khả năng đi qua các nút bằng Tab đã đạt. |
+| NFR-07/TST-25 · Publish API và Desktop, API cấu hình Deployment | PASS | T05.2 publish lại Windows x64. Probe HTTPS đo `live` và `ready` trả `Healthy`, từ chối chứng chỉ không tin cậy và hostname ngoài SAN. |
+| NFR-06/TST-22 · Kết nối HTTPS hai PC, ngắt Internet khi LAN còn, mất/khôi phục LAN | BLOCKED | Chủ dự án xác nhận chưa có PC thứ hai. Từ PC client còn phải xác minh cổng SQL thực tế. Server phát triển có listener 1433 và 52246 trên mọi giao diện. |
+| TST-22/TST-25 · Cài, dừng, khởi động lại và gỡ Windows Service, kiểm tra rollback | BLOCKED | `Plan`, `Install -WhatIf` và `Remove -WhatIf` đã thử. Cần máy test đạt điều kiện firewall, chứng chỉ API, tài khoản dịch vụ, quyền SQL và phê duyệt thao tác SCM. |
 
 TST-22 phần ghi sổ, idempotency và tra cứu giao dịch, cùng TST-25 phần nâng cấp schema và triển khai đầy đủ, sẽ được nghiệm thu khi các chức năng tương ứng sẵn sàng. T05 chưa đạt điều kiện `DONE` khi còn các ca Windows/LAN/SCM ở trên.

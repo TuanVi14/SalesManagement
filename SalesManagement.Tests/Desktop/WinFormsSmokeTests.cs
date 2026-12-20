@@ -1,5 +1,6 @@
 using System.Drawing.Imaging;
 using System.Net;
+using System.Runtime.InteropServices;
 using SalesManagement.Contracts.Authentication;
 using SalesManagement.Desktop.Forms.Authentication;
 using SalesManagement.Desktop.Forms.Dashboard;
@@ -20,6 +21,118 @@ public sealed class WinFormsSmokeTests(ITestOutputHelper output)
         ["Overview", "Sales", "Purchasing", "Returns", "Products", "Partners", "Inventory", "Debt",
             "Cash", "Reports", "System"];
     private static bool _initialized;
+    private static readonly nint PerMonitorV2 = -4;
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern nint SetThreadDpiAwarenessContext(nint dpiContext);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(nint window);
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(125)]
+    [InlineData(150)]
+    public Task CompactLayoutKeepsActionsReachableByKeyboard(int scaling) => RunStaAsync(() =>
+    {
+        var profile = Profile with
+        {
+            Username = new string('N', 100),
+            DisplayName = string.Concat(Enumerable.Repeat("Nguyễn Thị Minh Ánh ", 7)),
+            StoreName = string.Concat(Enumerable.Repeat("Cửa hàng Đồ gia dụng Ánh Dương ", 7)),
+            RoleCodes = ["Admin"],
+            PermissionCodes = ["SalePost", "PurchasePost", "SaleReturnPost", "CatalogRead", "InventoryRead",
+                "DebtReadAll", "CashReceiptPost", "ProfitReport", "UserAdmin", "CostRead"]
+        };
+        using var transport = new AuthenticationClient(new TestHandler((request, _) => Task.FromResult(
+            request.RequestUri!.AbsolutePath == "/api/v1/auth/me" ? Json(profile) : new HttpResponseMessage(HttpStatusCode.OK))));
+        using var login = new LoginForm(transport);
+        using var main = new MainForm(transport, new SessionManager(transport, Endpoint, FreshTokens()), profile);
+        var physical = Environment.GetEnvironmentVariable("SALESMANAGEMENT_TEST_DISPLAY_SCALE") == scaling.ToString();
+        if (!physical)
+        {
+            // Model the available logical space at each scale without changing monitor settings.
+            main.WindowState = FormWindowState.Normal;
+            main.Size = new Size(136600 / scaling, 72800 / scaling);
+        }
+
+        RunWithObservation(login, () =>
+        {
+            AssertTabTraversal(login, "ApiEndpoint", "Username", "Password", "SignInButton", "CheckConnectionButton");
+            if (physical)
+            {
+                AssertPhysicalDisplay(login, scaling);
+                Capture(login, $"t05-2-login-{scaling}pct");
+            }
+
+            main.Show();
+            if (physical)
+            {
+                AssertPhysicalDisplay(main, scaling);
+            }
+
+            var changePassword = Find<Button>(main, "ChangePasswordButton");
+            var signOut = Find<Button>(main, "SignOutButton");
+            Assert.True(changePassword.CanSelect && signOut.CanSelect);
+            var storeName = Find<Label>(main, "StoreName");
+            var accountName = Find<Label>(main, "AccountName");
+            Assert.True(storeName.AutoEllipsis && accountName.AutoEllipsis);
+            Assert.Equal(profile.StoreName, storeName.Text);
+            Assert.Contains(profile.DisplayName, accountName.Text);
+            Assert.False(storeName.Bounds.IntersectsWith(changePassword.Bounds));
+            Assert.False(accountName.Bounds.IntersectsWith(signOut.Bounds));
+            Assert.False(changePassword.Bounds.IntersectsWith(signOut.Bounds));
+            var title = Find<Label>(main, "PageTitle");
+            Assert.Equal("Tổng quan", title.Text);
+            var navigation = Find<FlowLayoutPanel>(main, "Navigation");
+            AssertModules(main, AdminModules);
+            AssertTabTraversal(main, AdminModules.Select(module => module + "Navigation")
+                .Concat([changePassword.Name, signOut.Name]).ToArray());
+            Assert.True(navigation.CanSelect || navigation.Controls.OfType<Button>().All(button => button.CanSelect));
+            var status = Find<StatusStrip>(main, "MainStatusBar");
+            foreach (ToolStripItem item in status.Items)
+            {
+                Assert.Equal(ToolStripItemPlacement.Main, item.Placement);
+                Assert.True(status.ClientRectangle.Contains(item.Bounds), $"Status item {item.Name} exceeds its viewport.");
+            }
+
+            if (physical)
+            {
+                Capture(main, $"t05-2-main-{scaling}pct");
+            }
+
+            return true;
+        });
+    });
+
+    private void AssertPhysicalDisplay(Form form, int scaling)
+    {
+        var display = Screen.FromControl(form);
+        var nativeDpi = GetDpiForWindow(form.Handle);
+        output.WriteLine($"{form.GetType().Name}: monitor {display.Bounds.Width}×{display.Bounds.Height}, " +
+            $"working area {display.WorkingArea.Width}×{display.WorkingArea.Height}, WinForms DPI {form.DeviceDpi}, Windows DPI {nativeDpi}.");
+        Assert.Equal(new Size(1366, 768), display.Bounds.Size);
+        Assert.Equal((uint)(96 * scaling / 100), nativeDpi);
+        Assert.Equal(96 * scaling / 100, form.DeviceDpi);
+    }
+
+    private static void AssertTabTraversal(Form form, params string[] expected)
+    {
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        for (var step = 0; step < expected.Length; step++)
+        {
+            Assert.True(form.SelectNextControl(form.ActiveControl, forward: true, tabStopOnly: true,
+                nested: true, wrap: true));
+            ContainerControl active = form;
+            while (active.ActiveControl is ContainerControl nested)
+            {
+                active = nested;
+            }
+            visited.Add(active.ActiveControl!.Name);
+        }
+
+        Assert.Equal(expected.Order(), visited.Order());
+    }
 
     [Theory]
     [InlineData(false)]
@@ -260,7 +373,28 @@ public sealed class WinFormsSmokeTests(ITestOutputHelper output)
                     _initialized = true;
                 }
 
-                run();
+                if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SALESMANAGEMENT_TEST_DISPLAY_SCALE")))
+                {
+                    run();
+                }
+                else
+                {
+                    // VSTest may have set the process DPI mode before WinForms initialized.
+                    var previousContext = SetThreadDpiAwarenessContext(PerMonitorV2);
+                    if (previousContext == 0)
+                    {
+                        throw new System.ComponentModel.Win32Exception(Marshal.GetLastWin32Error());
+                    }
+
+                    try
+                    {
+                        run();
+                    }
+                    finally
+                    {
+                        SetThreadDpiAwarenessContext(previousContext);
+                    }
+                }
                 completion.SetResult();
             }
             catch (Exception failure)

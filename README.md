@@ -214,6 +214,60 @@ Xác minh `live` và `ready` trên server và client LAN, rồi thử đăng nh�
 
 Khi nâng cấp, giữ bản publish cũ và cấu hình đã duyệt, dừng service, cập nhật đường dẫn binary rồi khởi động và xác minh health, login, phiên bản desktop. Nếu lỗi, dừng service, trỏ lại binary cũ với cấu hình tương thích và kiểm tra lại. Khi gỡ sau phê duyệt, dùng `Stop-Service SalesManagementApi`, `sc.exe delete SalesManagementApi` và `Remove-NetFirewallRule -Name SalesManagementApi-LAN`. Phần nghiệm thu T05 dùng database test riêng và baseline schema hiện hữu.
 
+### T05.2 · Phép thử HTTPS và Windows Service trên máy test
+
+PowerShell 7.4 trở lên có thể chạy phép thử chỉ mở listener loopback tạm, với Windows Authentication vào database fixture độc lập và TLS được xác minh ở cả hai kết nối. Chứng chỉ HTTPS và cấu hình tạm được dọn sau mỗi lần chạy. Kết quả gồm liveness, readiness, từ chối chứng chỉ chưa tin cậy và từ chối hostname ngoài SAN.
+
+```powershell
+./scripts/verify-t05-deployment.ps1 -SqlServer '<SQL test instance>' `
+    -FixtureDatabase '<SalesManagement_T04_T05_yyyyMMddHHmmss>'
+```
+
+Để nghiệm thu SCM, chuẩn bị máy chủ test có profile Private với firewall hoạt động và chính sách chặn inbound mặc định. Xác nhận DNS và địa chỉ LAN tĩnh, chứng chỉ dành riêng cho API trong `LocalMachine\My`, chuỗi CA tin cậy trên server và client, tài khoản Windows riêng có quyền chạy service, quyền đọc binary, cấu hình và private key, cùng quyền API tối thiểu trên database test. Dùng bản publish và cấu hình JSON ngoài repo đã duyệt. Script từ chối cài trên profile hoặc firewall sai điều kiện. Xác nhận các yêu cầu tác động tường lửa với quản trị viên nếu host có SQL hoặc service khác.
+
+```powershell
+$testService = @{
+    PublishDirectory = '<đường dẫn tuyệt đối đến API đã publish>'
+    ConfigPath = '<đường dẫn tuyệt đối đến JSON cấu hình test>'
+    ApiUrl = 'https://sales-api.example.internal:7443/'
+    LanAddress = '<IPv4 LAN của server test>'
+    ClientScope = '<IPv4 PC test hoặc CIDR đã duyệt>'
+    ExpectedSqlDataSource = '<SQL test instance>'
+    ExpectedTestDatabase = '<database fixture SalesManagement_T04_*>'
+}
+./scripts/manage-t05-test-service.ps1 @testService -Action Plan
+```
+
+`Plan` chỉ in đường dẫn, địa chỉ, phạm vi firewall và database test để chủ hệ thống duyệt. `-WhatIf` cũng chặn thao tác ghi. Sau phê duyệt, chạy PowerShell 7 nâng quyền và nhập credential cục bộ qua `Get-Credential`.
+
+```powershell
+./scripts/manage-t05-test-service.ps1 @testService -Action Install -ServiceCredential (Get-Credential)
+./scripts/manage-t05-test-service.ps1 @testService -Action Start
+./scripts/manage-t05-test-service.ps1 @testService -Action Verify
+```
+
+`Install` dùng `New-Service` với `StartupType Automatic` và `New-NetFirewallRule` chỉ cho TCP đã duyệt, chương trình API, địa chỉ server và PC test. `Start` gọi `Start-Service`. Rủi ro chính là mở cổng sai phạm vi, xung đột service/cổng hoặc thiết lập tài khoản và SQL chưa đúng. `Stop` và `Remove` dùng `Stop-Service`, `Remove-Service` và `Remove-NetFirewallRule` cho service và rule do script quản lý. Các thay đổi firewall chung, profile, tài khoản, SQL, chứng chỉ và reboot cần được duyệt riêng. [Quản lý Windows Service](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.management/new-service?view=powershell-7) · [Quy tắc Windows Firewall](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule?view=windowsserver2025-ps)
+
+Khi thử restart, đăng nhập Desktop trên máy test, chạy `-Action Stop`, quan sát trạng thái mất kết nối, rồi chạy `-Action Start` và `-Action Verify`. Ghi kết quả qua SCM và Desktop. Để thử rollback, giữ bản publish và cấu hình cũ, dừng/gỡ bản test hiện tại qua `-Action Stop` và `-Action Remove`, rồi cài, chạy và xác minh bản cũ bằng đường dẫn tương ứng. Chỉ thử Automatic qua reboot trong cửa sổ đã phê duyệt. Gỡ service thử nghiệm qua `-Action Remove` sau khi thu bằng chứng.
+
+### T05.2 · Nghiệm thu hai PC và màn hình
+
+1. Chép thư mục `artifacts/publish/desktop` sang PC Windows thứ hai. Dùng .NET Desktop Runtime 10 x64 và URL HTTPS theo DNS/SAN của API test.
+2. Trên PC thứ hai, chạy `Resolve-DnsName <DNS API test>`, `Test-NetConnection <DNS API test> -Port 7443` và `Invoke-RestMethod 'https://<DNS API test>:7443/health/ready'`. Đối chiếu IP với server và yêu cầu `TcpTestSucceeded=True`, `Healthy`. Dùng trình xem chứng chỉ để kiểm tên trong SAN và chuỗi CA.
+3. Từ cùng PC, chạy `Test-NetConnection <máy SQL> -Port <cổng TCP SQL thực tế>` cho từng cổng SQL đang nghe, kể cả cổng động của instance test. Yêu cầu `TcpTestSucceeded=False`. Ghi cổng và nguồn probe trong biên bản. Không dùng kết quả trên server thay cho kết quả từ PC client.
+4. Đăng nhập lần lượt Admin, Cashier và Warehouse bằng tài khoản test, kiểm menu, đổi mật khẩu test và đăng xuất. Ngắt đường Internet trong khi giữ mạng nội bộ, xác nhận app còn sử dụng được. Ngắt LAN ở PC client, xác nhận giao diện tiếp tục phản hồi rồi tự cập nhật sau khi nối lại. Dừng/khởi động API test qua SCM và kiểm lặp lại. Dùng fixture phiên hết hạn/thu hồi để kiểm quay về LoginForm theo T04.
+5. Trong Windows Settings → System → Display, chọn 1366×768, chạy lần lượt Scale 100%, 125% và 150%. Mỗi lần mở lại app và kiểm Tab, Shift+Tab, Enter, tên dài, nút đổi mật khẩu/đăng xuất, sidebar, Dashboard và thanh trạng thái. Ghi độ phân giải và DPI cho từng ảnh. Hoàn nguyên display theo thiết lập ban đầu sau khi kiểm. [Đổi độ phân giải và tỷ lệ màn hình Windows](https://support.microsoft.com/en-us/windows/hardware/display-graphics/change-your-screen-resolution-and-layout-in-windows)
+
+Sau khi thực sự đổi thiết lập Windows, dùng fixture sau để xác minh kích thước màn hình và DPI mà form nhận. Mỗi lần đặt đúng giá trị `100`, `125` hoặc `150`. Chỉ ca ứng với biến môi trường kiểm DPI của màn hình và xuất hai ảnh, các ca còn lại kiểm kích thước logic.
+
+```powershell
+$env:SALESMANAGEMENT_TEST_DISPLAY_SCALE = '125'
+$env:SALESMANAGEMENT_TEST_SCREENSHOT_DIR = Join-Path (Get-Location) 'artifacts/display'
+dotnet test SalesManagement.Tests -c Release --filter FullyQualifiedName~CompactLayoutKeepsActionsReachableByKeyboard `
+    --logger 'console;verbosity=detailed'
+Remove-Item Env:SALESMANAGEMENT_TEST_DISPLAY_SCALE,Env:SALESMANAGEMENT_TEST_SCREENSHOT_DIR
+```
+
 ## Nguồn kỹ thuật tham khảo
 
 Tài liệu chính thức đã dùng để lựa chọn công nghệ (tra cứu 17/12/2026).
