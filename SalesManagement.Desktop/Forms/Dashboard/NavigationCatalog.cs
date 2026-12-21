@@ -18,6 +18,7 @@ public static class NavigationCatalog
         new("Debt", "Công nợ", "DebtReadAll"),
         new("Cash", "Thu chi", "CashReceiptPost", "CashExpensePost", "CashReport"),
         new("Reports", "Báo cáo", "ProfitReport", "CashReport"),
+        new("Imports", "Nhập dữ liệu", "CatalogWrite"),
         new("System", "Hệ thống", "UserAdmin", "SettingsWrite", "BackupManage", "AuditRead")
     ]);
 

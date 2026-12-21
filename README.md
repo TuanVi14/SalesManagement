@@ -204,6 +204,16 @@ Trên PC LAN thứ hai, xác minh DNS phân giải đúng máy chủ, chuỗi CA
 
 Bộ kiểm thử SQL T06 dùng `SALESMANAGEMENT_CATALOG_TEST_SQL_CONNECTION` trỏ đến fixture riêng đã có schema T03 và một store do regression T04 khởi tạo. Dùng kết nối có `Encrypt=True;TrustServerCertificate=False`. Fixture giữ các bản ghi tổng hợp được tạo trong phép thử. Để chạy riêng kiểm thử T06 trên Windows, chọn `--filter 'FullyQualifiedName~Catalog|FullyQualifiedName~QuantityConversion'`. Đặt `SALESMANAGEMENT_TEST_SCREENSHOT_DIR` nếu cần lưu ảnh WinForms đang chạy với dữ liệu mô phỏng.
 
+## T07 · Nhập dữ liệu và số dư đầu kỳ
+
+T07-A đã được kiểm thử, T07-B chờ nghiệm thu tích hợp mua/bán. Danh mục nhập từ CSV UTF-8 hoặc Excel `.xlsx` qua màn hình **Nhập dữ liệu**. Màn hình **Kho hàng → Số dư đầu kỳ** cho phép nhập tay hoặc chọn tệp đầu kỳ, xem trước, ghi sổ và đối chiếu. Nhấn tải mẫu để nhận CSV theo từng loại. Dòng ví dụ trong mẫu là dữ liệu giả, cần thay hoặc xóa trước khi nhập.
+
+CSV dùng dấu phẩy ngăn cột, dấu chấm thập phân và không dùng dấu phân cách hàng nghìn. Mã, barcode và điện thoại trong Excel phải là ô văn bản để giữ số 0 ở đầu. Ngày trong tệp đầu kỳ dùng `yyyy-MM-dd`. Hệ số và số lượng có tối đa sáu chữ số thập phân, tiền VND là số nguyên. Tệp chứa công thức, macro hoặc liên kết ngoài bị từ chối. Giới hạn tệp 5 MiB, nội dung XLSX giải nén 25 MiB, tối đa 10.000 dòng danh mục và 1.000 dòng đầu kỳ.
+
+Sau preview, xem lỗi từng dòng và xác nhận riêng để ghi. Dữ liệu được kiểm lại tại server. Khi mất phản hồi sau xác nhận, mở lịch sử hoặc tra cứu lô để xem trạng thái trước khi thử lại. Số dư đầu kỳ được ghi cùng ledger và projection. Trường hợp đối chiếu có sai lệch cần điều tra, hệ thống không tự ghi đè số dư.
+
+T07 dùng `System.IO.Compression`, `System.Xml` và các API .NET 10 có sẵn để đọc tệp, không cần cài Microsoft Excel. Mã nguồn .NET runtime dùng giấy phép MIT. [Giấy phép .NET runtime](https://github.com/dotnet/runtime/blob/main/LICENSE.TXT)
+
 ## Publish và chuẩn bị Windows Service
 
 ```powershell

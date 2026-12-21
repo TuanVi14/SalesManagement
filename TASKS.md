@@ -18,8 +18,10 @@ Chọn nhiệm vụ theo phụ thuộc, mỗi nhiệm vụ gồm kết quả, tr
 | T05-A | G1 | MainForm, LoginForm, điều hướng, phân quyền, phiên, REST client, mất/khôi phục kết nối, publish và kiểm thử | T02/T04 | UI-01/02, 1366×768 ở DPI 100%, HTTPS loopback và hồi quy | DONE |
 | T05-B | G1 | DPI thực 125%/150%, Windows Service dưới SCM và tự khởi động, HTTPS LAN hai PC, cô lập cổng SQL, firewall, restart/rollback | T05-A | NFR-06/07, TST-22/25 trên môi trường triển khai | BLOCKED |
 | T06 | G2 | Catalog hàng/đơn vị/quy đổi/barcode, đối tác, kho/quỹ; list/search/paging và UI | T03/T04/T05-A | FR-02/03/04 phần danh mục, UI-03/04/05, TST-02/03 phần danh mục | DONE |
-| T07 | G2 | Import preview/commit CSV/Excel và opening stock/AR/AP/cash, đối chiếu, template file | T03/T06 | FR-04/20, BR-03, TST-04/31; idempotent | TODO |
-| T08 | G2 | Lệnh post mua và thanh toán; draft/posted; cost bình quân, stock/cash/AP atomic, UI mua | T06/T07 | FR-06/09/10 phần mua, BR-01/02/04/10/13, TST-05/10/29 | TODO |
+| T07 | G2 | Import preview/commit CSV/Excel và opening stock/AR/AP/cash, đối chiếu, template file | T03/T06 | T07-A và T07-B đều đạt | IN PROGRESS |
+| T07-A | G2 | Nền tảng import và ghi sổ đầu kỳ, ledger, idempotency và quyền | T03/T06 | FR-04/20, BR-03, TST-04/31 phần độc lập | DONE |
+| T07-B | G2 | Nghiệm thu đầu kỳ chồng nghiệp vụ mua/bán qua luồng API | T07-A/T08/T09 | TST-04 tích hợp nghiệp vụ | BLOCKED |
+| T08 | G2 | Lệnh post mua và thanh toán; draft/posted; cost bình quân, stock/cash/AP atomic, UI mua | T06/T07-A | FR-06/09/10 phần mua, BR-01/02/04/10/13, TST-05/10/29 | IN PROGRESS |
 | T09 | G2 | Lệnh post bán; discount, multi-unit, stock/cost/AR/cash atomic, customer retail, idempotency, UI bán/check kho | T08 | FR-05/09, BR-01/05/13, TST-06–10/27/28; test concurrent thật | TODO |
 | T10 | G3 | Trả bán/trả mua theo gốc, lượng còn trả, cost chính xác, đối trừ/refund, màn hình UI-08 | T08/T09 | FR-07/08, BR-06/07, TST-11/12/29 | TODO |
 | T11 | G3 | Phiếu thu/chi, phân bổ khoản nợ, sổ công nợ/cash, UI-09/10/11 | T08/T09 | FR-10/11/12, BR-08/10, TST-13/29; atomic allocations | TODO |
@@ -111,3 +113,11 @@ Mỗi lần làm xong cập nhật bảng (ngày, ID, kết quả, lệnh build/
 - API publish xác minh HTTPS loopback, liveness/readiness có kết nối SQL TLS, hai ca từ chối TLS, đăng nhập fixture và đọc danh sách có bearer ở cả bảy endpoint.
 - Fixture `SalesManagement_T04_T06_20261221` phục hồi từ bản sao COPY_ONLY của database test T03. Dùng SQL Server thật qua TLS, baseline `SalesManagement.sql` giữ nguyên. Lần chạy ban đầu phát hiện lỗi 500 do deadlock khi cập nhật đồng thời. Catalog xử lý xung đột SQL thành 409 và dùng chung khóa theo transaction với tác vụ quản trị. Chạy lại bộ test chung đạt.
 - TST-02/TST-03 đạt phần danh mục và bảo toàn dữ liệu lịch sử fixture. Đã mô phỏng barcode qua phím Enter. Kiểm máy quét thật, luồng ghi sổ và tạo công nợ qua API nghiệp vụ chưa chạy. Ảnh chụp từ WinForms đang chạy với HTTP fixture nằm trong `artifacts/t06-screenshots`. [Ma trận nghiệm thu](TEST_PLAN.md#7-nghiệm-thu-t06)
+
+### T07 · Bắt đầu triển khai
+
+- Checkpoint trước T07 là `c0d023a`. Restore đạt và bộ hồi quy T01–T06 đạt 45 PASS, 0 FAIL, 0 SKIP trên fixture SQL Server riêng qua TLS. Các test catalog dùng fixture T06 do kiểm tra tiền tố tên database, các test xác thực dùng fixture T07 mới. Lần chạy đầu trỏ toàn bộ sang T07 có 2 FAIL do kiểm tra tiền tố của test catalog, sau khi chọn đúng fixture thì đạt.
+- Fixture `SalesManagement_T04_T07_20261221` được phục hồi từ bản sao fixture T03 tổng hợp sẵn có. T05-B vẫn BLOCKED. T07 chỉ đánh dấu DONE sau khi triển khai, kiểm thử và đối chiếu đầy đủ.
+- Đã triển khai API, parser CSV/XLSX và giao diện nhập/đầu kỳ, lưu preview, post và đối chiếu. Restore/build Release đạt 0 lỗi, 0 cảnh báo. Toàn bộ test đạt **79 PASS, 0 FAIL, 0 SKIP**. Bản publish API và Desktop Windows x64 được tạo tại `artifacts/publish/t07`.
+- SQL fixture xác minh bộ số dư mẫu, replay, hai key cạnh tranh, stale preview và rollback giữa lô import. WinForms kiểm tra preview và mô phỏng mất phản hồi, nhưng chưa mô phỏng mất gói sau khi server đã commit. Chưa chạy test chồng đầu kỳ qua luồng mua/bán vì T08/T09 chưa triển khai. [Ma trận và kết quả](TEST_PLAN.md#8-nghiệm-thu-t07)
+- TestServer cố ý bỏ phản hồi sau commit thành công. Tra cứu cho thấy lô đã post, retry cùng key giữ một movement, một audit và số dư không đổi. Test dùng fixture SQL thật qua TLS, chưa ngắt LAN thực. Preview nháp không chặn đổi đơn vị cơ sở, ghi sổ sau khi đơn vị thay đổi trả 409. T07-A đạt, T07-B còn phụ thuộc T08/T09; T07 tổng thể giữ IN PROGRESS.

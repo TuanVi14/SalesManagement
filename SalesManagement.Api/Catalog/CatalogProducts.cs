@@ -76,7 +76,8 @@ public sealed partial class CatalogService
 
             if (id.HasValue && product.BaseUnitId != request.BaseUnitId &&
                 (await db.DocumentLines.AnyAsync(x => x.StoreId == store.Id && x.ProductId == id, ct)
-                 || await db.OpeningLines.AnyAsync(x => x.StoreId == store.Id && x.ProductId == id, ct)
+                 || await db.OpeningLines.AnyAsync(x => x.StoreId == store.Id && x.ProductId == id &&
+                     db.OpeningBatches.Any(batch => batch.StoreId == x.StoreId && batch.Id == x.BatchId && batch.Status == 1), ct)
                  || await db.StockMovements.AnyAsync(x => x.StoreId == store.Id && x.ProductId == id, ct)
                  || await db.InventoryCountLines.AnyAsync(x => x.StoreId == store.Id && x.ProductId == id, ct)
                  || await db.StockBalances.AnyAsync(x => x.StoreId == store.Id && x.ProductId == id, ct)))

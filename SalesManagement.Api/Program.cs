@@ -4,6 +4,8 @@ using Microsoft.Extensions.Hosting.WindowsServices;
 using SalesManagement.Api.Administration;
 using SalesManagement.Api.Authentication;
 using SalesManagement.Api.Catalog;
+using SalesManagement.Api.Imports;
+using SalesManagement.Api.Opening;
 using SalesManagement.Infrastructure;
 using SalesManagement.Infrastructure.Administration;
 
@@ -44,6 +46,9 @@ builder.Services.AddSalesManagementInfrastructure(builder.Configuration);
 builder.Services.AddSalesManagementAuthentication();
 builder.Services.AddSalesManagementAdministration();
 builder.Services.AddScoped<CatalogService>();
+builder.Services.AddScoped<ImportService>();
+builder.Services.AddScoped<PostingTransaction>();
+builder.Services.AddScoped<OpeningService>();
 
 var app = builder.Build();
 

@@ -40,7 +40,7 @@ Danh mục T06 dùng bảng phân trang, ô tìm kiếm, bộ lọc theo tài ng
 | UI-13 | Báo cáo | FR-14/15/16; chọn báo cáo, kỳ/filter, bảng tổng + chi tiết; thẻ doanh thu, cost, gross profit, điều chỉnh riêng; chế độ xem trước, print. |
 | UI-14 | Người dùng và hệ thống | FR-01/17; người dùng/roles, cập nhật quyền, đổi mật khẩu, thông tin cửa hàng, cài máy in và URL. |
 | UI-15 | Sao lưu/audit/đối chiếu | FR-18/19; backup giờ/trạng thái/file, backup thủ công, cảnh báo, verify, hướng dẫn restore; log filter, sai lệch theo entity và nguồn. |
-| UI-16 | Nhập dữ liệu | FR-20; tải mẫu, chọn file, preview mapping, lỗi theo dòng, số hợp lệ/tổng, xác nhận commit, kết quả; không ghi khi preview. |
+| UI-16 | Nhập dữ liệu | FR-20; chọn danh mục, tải mẫu CSV, chọn CSV/XLSX, xem giá trị gốc và chuẩn hóa, lọc hoặc xuất lỗi theo dòng, kiểm tra tổng và xác nhận commit. Lịch sử cho tra cứu trạng thái sau mất kết nối. |
 
 ## 4. Bố cục hóa đơn (UI-06, UI-07)
 

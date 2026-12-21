@@ -1,6 +1,7 @@
 using SalesManagement.Contracts.Authentication;
 using SalesManagement.Desktop.Forms.Authentication;
 using SalesManagement.Desktop.Forms.Catalog;
+using SalesManagement.Desktop.Forms.Import;
 using SalesManagement.Desktop.Services.ApiClient;
 using SalesManagement.Desktop.Services.Authentication;
 
@@ -15,6 +16,7 @@ public sealed partial class MainForm : Form
     private readonly Dictionary<string, Button> _moduleButtons = new(StringComparer.Ordinal);
     private IReadOnlyList<NavigationModule>? _visibleModules;
     private HashSet<string> _permissions = new(StringComparer.Ordinal);
+    private bool _openingAdmin;
     private string _selectedPage = "Overview";
     private bool _connectionFailed;
     private bool _connected;
@@ -60,8 +62,10 @@ public sealed partial class MainForm : Form
 
         var modules = NavigationCatalog.GetVisible(profile);
         var permissions = profile.PermissionCodes.ToHashSet(StringComparer.Ordinal);
-        var permissionsChanged = !_permissions.SetEquals(permissions);
+        var openingAdmin = profile.RoleCodes.Contains("Admin") && permissions.Contains("OpeningPost");
+        var permissionsChanged = !_permissions.SetEquals(permissions) || _openingAdmin != openingAdmin;
         _permissions = permissions;
+        _openingAdmin = openingAdmin;
         if (_visibleModules is null || !_visibleModules.SequenceEqual(modules))
         {
             _visibleModules = modules;
@@ -112,6 +116,18 @@ public sealed partial class MainForm : Form
             ? new CatalogPages(_session, _permissions.Contains("CatalogWrite"), _permissions.Contains("CostRead"),
                 exception => EndSessionAsync(ApiFailure.GetMessage(exception), revoke: false)).Create(module.Key)
             : null;
+        if (_session is not null && module.Key == "Inventory" && _openingAdmin)
+        {
+            var tabs = catalog as TabControl ?? new TabControl { Dock = DockStyle.Fill };
+            var tab = new TabPage("Số dư đầu kỳ");
+            tab.Controls.Add(new OpeningPage(_session, ExpireBatchSessionAsync));
+            tabs.TabPages.Add(tab);
+            catalog = tabs;
+        }
+        else if (_session is not null && module.Key == "Imports" && _permissions.Contains("CatalogWrite"))
+        {
+            catalog = new CatalogImportPage(_session, ExpireBatchSessionAsync);
+        }
         pageBody.Controls.Add(module.Key == "Overview" ? CreateDashboard() : catalog ?? new Label
         {
             Text = "Chức năng này chưa được triển khai.",
@@ -119,7 +135,11 @@ public sealed partial class MainForm : Form
             ForeColor = Color.FromArgb(70, 84, 105),
             Dock = DockStyle.Top
         });
+        NotifyBatchConnection(pageBody, _connected);
     }
+
+    private Task ExpireBatchSessionAsync(SessionExpiredException exception) =>
+        EndSessionAsync(ApiFailure.GetMessage(exception), revoke: false);
 
     private TableLayoutPanel CreateDashboard()
     {
@@ -260,6 +280,7 @@ public sealed partial class MainForm : Form
             if (!_ending)
             {
                 _connectionFailed = !_connected;
+                NotifyBatchConnection(pageBody, _connected);
                 lastChecked.Text = $"Kiểm tra: {DateTime.Now:HH:mm:ss}";
             }
         }
@@ -278,6 +299,15 @@ public sealed partial class MainForm : Form
             if (!item.Visible) continue;
             if (item is ICatalogPage catalog) catalog.RestoreConnection();
             else RestoreCatalogConnection(item);
+        }
+    }
+
+    private static void NotifyBatchConnection(Control parent, bool connected)
+    {
+        foreach (Control item in parent.Controls)
+        {
+            if (item is IBatchConnection batch) batch.UpdateConnection(connected);
+            else NotifyBatchConnection(item, connected);
         }
     }
 

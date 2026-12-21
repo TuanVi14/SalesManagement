@@ -107,3 +107,15 @@ Bộ integration chạy ASP.NET Core TestServer và SQL Server 2022 với TLS tr
 | FR-03 / UI-04 / TST-03 | Đối tác hai vai trò, tìm theo mã/tên/điện thoại, giữ lịch sử khi ngừng sử dụng, hai bản ghi nợ AR/AP độc lập trên fixture. | Luồng tạo, thanh toán và đối chiếu công nợ phát sinh qua API nghiệp vụ. |
 | FR-04 / UI-05 | Danh mục kho, mặc định, bảo vệ kho mặc định đang dùng, tài khoản quỹ tiền mặt/chuyển khoản. | Nhập và ghi sổ đầu kỳ tại T07, quản lý giao dịch ở các nhiệm vụ tiếp theo. |
 | Quyền API và WinForms | Từ chối ghi khi chỉ có CatalogRead, kiểm tra CatalogWrite và CostRead, xem chi tiết chỉ đọc, lỗi cạnh trường, mất kết nối và tải lại khi khôi phục hoặc xung đột. | DPI thực 125%/150%, kiểm thử qua LAN và SCM thuộc T05-B. |
+
+## 8. Nghiệm thu T07
+
+Chạy toàn solution với fixture SQL Server 2022 riêng qua TLS, kết quả `artifacts/test-results/t08-preflight.trx` là **80 PASS, 0 FAIL, 0 SKIP**. Các ca import/đầu kỳ dùng dữ liệu giả. Test WinForms dùng HTTP fixture, hình tại `artifacts/t07-screenshots`. Không dùng database nghiệp vụ.
+
+| Phạm vi | Kết quả đã chạy | Phần còn lại |
+|---|---|---|
+| FR-04 / TST-04 | Preview không ghi ledger/projection, đối chiếu năm dòng mẫu, quỹ 0, trùng sau post, số thập phân và quy đổi, AR/AP cùng đối tác, audit, replay và hai key đồng thời cùng đối tượng. | Chồng đầu kỳ với chứng từ mua/bán qua luồng API nghiệp vụ chưa triển khai. |
+| FR-20 / TST-31 | CSV UTF-8, XLSX, mã 0 đầu, sai định dạng, công thức/macro, giới hạn tệp/dòng/giải nén, tám loại danh mục, trùng mã/barcode, thay dữ liệu sau preview và rollback lỗi dòng thứ hai. | Tệp export WESTSOFT chưa có mapping được duyệt. |
+| Idempotency và kết nối | Cùng key/payload replay, khác payload 409, hai request import hoặc post cùng key, hai key tranh chấp cùng quỹ. TestServer bỏ phản hồi sau commit, GET xác nhận đã post và retry giữ một ledger, một audit và số dư không đổi. WinForms giữ key sau lỗi phản hồi mô phỏng. | Chưa ngắt LAN thực sau commit. |
+
+Fixture nghiệm thu đối chiếu tồn 10 chai / 400.000 đồng, bình quân 40.000 đồng/chai, phải thu 300.000 đồng, phải trả 500.000 đồng, quỹ tiền mặt 1.000.000 đồng và chuyển khoản 2.000.000 đồng. Gửi lại cùng key giữ nguyên số dư.

@@ -68,8 +68,10 @@ JSON UTF-8, ngày kinh doanh ISO 8601 YYYY-MM-DD, thời điểm UTC có offset 
 | /payments/{id}/post, /payments/{id}/void | POST; như chứng từ |
 | /inventory-counts | GET/POST/PATCH nháp kiểm kê |
 | /inventory-counts/{id}/post | POST admin; kiểm tra snapshot/expectedVersion |
-| /opening-batches, /imports | POST xem trước, GET lỗi theo dòng |
-| /opening-batches/{id}/post, /imports/{id}/commit | POST admin với idempotency |
+| /opening-batches, /opening-batches/file | POST xem trước nhập tay hoặc CSV/XLSX; GET danh sách và chi tiết |
+| /opening-batches/{id}/post, /opening-batches/{id}/reconciliation | POST ghi sổ có idempotency; GET đối chiếu |
+| /imports, /imports/{id}, /imports/templates/{kind} | POST preview danh mục CSV/XLSX; GET danh sách, chi tiết và mẫu |
+| /imports/{id}/commit | POST commit danh mục có idempotency |
 | /reports/stock-summary, /reports/stock-ledger | GET kỳ/kho/mặt hàng |
 | /reports/debt-summary, /reports/debt-ledger, /reports/cash-ledger | GET kỳ/đối tác/chiều/phương thức |
 | /reports/sales, /reports/purchases, /reports/gross-profit, /reports/dashboard | GET kỳ/filter theo quyền |
@@ -79,6 +81,8 @@ JSON UTF-8, ngày kinh doanh ISO 8601 YYYY-MM-DD, thời điểm UTC có offset 
 Ví dụ lệnh ghi sổ client gửi `POST /api/v1/documents/123/post`, header `Idempotency-Key: <UUID>` và body `{"expectedVersion":"<rowversion-base64>"}`. Server xác minh version, snapshot giá/đơn vị, quyền, đối tác, hạn nợ, tồn kho, tiền; trả `{"id":123,"number":"BH-2026-000001","status":"Posted","total":1750000,"paid":500000,"outstanding":1250000}` (minh họa). Khi phản hồi mất, client giữ key gốc, hỏi lại trạng thái bằng GET hoặc retry POST cùng key, không sinh key mới cho cùng ý định. Cùng key nhưng khác payload => 409 IDEMPOTENCY_MISMATCH.
 
 Danh mục T06 phân trang từ 1, mặc định 50 và tối đa 200 mục. `sort` nhận `code`, `name` hoặc `id`, có `descending`. Lọc theo `isActive`, `search`, và theo nhóm, loại hoặc vai trò đối tác tùy tài nguyên. Cập nhật gửi DTO chỉnh sửa đầy đủ kèm `rowVersion` Base64. Đổi trạng thái gửi `isActive` và `rowVersion` tới `/{id}/status`. Trùng khóa hoặc phiên bản cũ trả 409, dữ liệu vi phạm quy tắc trả 422. ProblemDetails dùng mã lỗi ổn định và `fieldErrors` khi xác định được trường.
+
+Import T07 lưu metadata preview và các dòng gốc/chuẩn hóa ở `ImportBatches` và `ImportRows`. Đầu kỳ lưu nháp trong `OpeningBatches`, `OpeningLines` và kết quả preview trong `IdempotencyRequests.ResultJson`, giữ thông tin đơn vị và hệ số đã xem. Server kiểm tra lại từng dòng và hệ số trước khi ghi. Commit dùng transaction serializable, khóa ghi chung với danh mục, kiểm tra key và payload, lưu kết quả replay cùng audit và dữ liệu nghiệp vụ. Màn hình tra cứu trạng thái lô khi kết quả ghi chưa xác định.
 
 Danh mục dùng store cấu hình duy nhất ở server. API yêu cầu `CatalogRead` để đọc và `CatalogWrite` cho lệnh ghi. `LastPurchasePrice` là giá nhập gần nhất theo BR-04, chỉ trả cho người có `CostRead`. Giá vốn đến từ nghiệp vụ sổ kho. Server dùng `Vietnamese_100_CI_AS` để tìm mã/tên và kiểm tra trùng mã/barcode giữa các bản ghi, đồng thời dựa vào ràng buộc duy nhất của schema. Danh mục giữ khóa ngoại, cập nhật trạng thái thay xóa và ghi audit cùng transaction. Kho mặc định sử dụng `Stores.DefaultWarehouseId`. Quỹ tiền mặt và chuyển khoản là hai phương thức trong schema hiện hữu.
 

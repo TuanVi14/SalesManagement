@@ -9,7 +9,8 @@ namespace SalesManagement.Desktop.Services.Authentication;
 public sealed partial class AuthenticationClient
 {
     internal async Task<T?> SendCatalogAsync<T>(Uri endpoint, string token, HttpMethod method,
-        string path, object? body, CancellationToken cancellationToken) where T : class
+        string path, object? body, CancellationToken cancellationToken,
+        Guid? idempotencyKey = null, TimeSpan? timeoutOverride = null) where T : class
     {
         using var request = new HttpRequestMessage(method, GetUri(endpoint, "api/v1/" + path))
         {
@@ -17,13 +18,16 @@ public sealed partial class AuthenticationClient
         };
         if (body is not null)
         {
-            request.Content = JsonContent.Create(body);
+            request.Content = body as HttpContent ?? JsonContent.Create(body);
         }
+        if (idempotencyKey is { } key) request.Headers.Add("Idempotency-Key", key.ToString("D"));
 
+        var transport = timeoutOverride.HasValue ? _batchHttp : _http;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_http.Timeout);
-        using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
-        await response.Content.LoadIntoBufferAsync(16 * 1024 * 1024, timeout.Token);
+        timeout.CancelAfter(timeoutOverride ?? transport.Timeout);
+        using var response = await transport.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+        var maxResponseBytes = timeoutOverride.HasValue ? 128 * 1024 * 1024 : 16 * 1024 * 1024;
+        await response.Content.LoadIntoBufferAsync(maxResponseBytes, timeout.Token);
         if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.UnprocessableEntity
             or HttpStatusCode.BadRequest)
         {
@@ -31,6 +35,7 @@ public sealed partial class AuthenticationClient
         }
 
         response.EnsureSuccessStatusCode();
+        if (typeof(T) == typeof(byte[])) return (T)(object)await response.Content.ReadAsByteArrayAsync(timeout.Token);
         return response.StatusCode == HttpStatusCode.NoContent
             ? null
             : await response.Content.ReadFromJsonAsync<T>(timeout.Token)
@@ -41,7 +46,7 @@ public sealed partial class AuthenticationClient
 public sealed partial class SessionManager
 {
     internal async Task<T?> SendCatalogAsync<T>(HttpMethod method, string path, object? body,
-        CancellationToken cancellationToken) where T : class
+        CancellationToken cancellationToken, Guid? idempotencyKey = null, TimeSpan? timeoutOverride = null) where T : class
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
@@ -49,14 +54,16 @@ public sealed partial class SessionManager
             var token = await GetAccessTokenAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                return await client.SendCatalogAsync<T>(Endpoint, token, method, path, body, cancellationToken)
+                return await client.SendCatalogAsync<T>(Endpoint, token, method, path, body, cancellationToken,
+                        idempotencyKey, timeoutOverride)
                     .ConfigureAwait(false);
             }
             catch (HttpRequestException exception) when (exception.StatusCode == HttpStatusCode.Unauthorized
                 && method == HttpMethod.Get)
             {
                 token = await GetAccessTokenAsync(cancellationToken, forceRefresh: true).ConfigureAwait(false);
-                return await client.SendCatalogAsync<T>(Endpoint, token, method, path, body, cancellationToken)
+                return await client.SendCatalogAsync<T>(Endpoint, token, method, path, body, cancellationToken,
+                        idempotencyKey, timeoutOverride)
                     .ConfigureAwait(false);
             }
         }

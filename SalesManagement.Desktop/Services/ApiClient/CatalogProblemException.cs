@@ -7,8 +7,9 @@ namespace SalesManagement.Desktop.Services.ApiClient;
 internal sealed class CatalogProblemException(HttpStatusCode status, string? code, IReadOnlyList<string> fields)
     : HttpRequestException("The catalog request was rejected.", null, status)
 {
+    internal string? Code { get; } = code;
     internal IReadOnlyList<string> Fields { get; } = fields;
-    internal string DisplayMessage => code switch
+    internal string DisplayMessage => Code switch
     {
         "duplicate_code" => "Mã đã được sử dụng. Nhập mã khác.",
         "duplicate_barcode" => "Barcode đã được sử dụng. Nhập barcode khác.",

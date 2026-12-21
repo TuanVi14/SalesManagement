@@ -249,6 +249,8 @@ public sealed partial class CatalogService(AppDbContext db, TimeProvider clock)
     {
         try
         {
+            if (db.Database.CurrentTransaction is not null)
+                return await action();
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, ct);
             // Settings and catalog writes share the store and audit foreign keys.
             await AdministrationStore.AcquireWriteLockAsync(db, ct);

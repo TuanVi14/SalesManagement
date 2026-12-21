@@ -18,6 +18,7 @@ public sealed partial class AuthenticationClient : IDisposable
 {
     private const string AuthPath = "api/v1/auth/";
     private readonly HttpClient _http;
+    private readonly HttpClient _batchHttp;
 
     public AuthenticationClient() : this(new HttpClientHandler
     {
@@ -33,6 +34,10 @@ public sealed partial class AuthenticationClient : IDisposable
         {
             Timeout = timeout ?? TimeSpan.FromSeconds(8),
             MaxResponseContentBufferSize = 128 * 1024
+        };
+        _batchHttp = new HttpClient(handler, disposeHandler: false)
+        {
+            Timeout = timeout ?? TimeSpan.FromMinutes(2)
         };
     }
 
@@ -169,5 +174,9 @@ public sealed partial class AuthenticationClient : IDisposable
         }
     }
 
-    public void Dispose() => _http.Dispose();
+    public void Dispose()
+    {
+        _batchHttp.Dispose();
+        _http.Dispose();
+    }
 }
