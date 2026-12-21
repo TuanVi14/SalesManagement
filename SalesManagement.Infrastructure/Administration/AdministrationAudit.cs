@@ -19,6 +19,15 @@ public static class AdministrationAudit
 
 public static class AdministrationStore
 {
+    public static Task AcquireWriteLockAsync(AppDbContext db, CancellationToken cancellationToken) =>
+        db.Database.ExecuteSqlRawAsync(
+            """
+            DECLARE @result int;
+            EXEC @result = sys.sp_getapplock @Resource = N'SalesManagement.Administration',
+                @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 5000;
+            IF @result < 0 THROW 51040, N'Administration lock unavailable.', 1;
+            """, cancellationToken);
+
     public static async Task<Store?> FindAsync(AppDbContext db, CancellationToken cancellationToken)
     {
         var stores = await db.Stores.AsNoTracking().OrderBy(store => store.Id).Take(2).ToListAsync(cancellationToken);

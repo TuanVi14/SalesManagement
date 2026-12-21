@@ -14,8 +14,10 @@ Chọn nhiệm vụ theo phụ thuộc, mỗi nhiệm vụ gồm kết quả, tr
 | T02 | G1 | Solution 6 project, cấu hình .NET, DI, health, pipeline build/test, .gitignore, logging và mẫu API contract | T01 | Release build sạch, smoke API đạt, cấu hình và lệnh chạy đã ghi trong README | DONE |
 | T03 | G1 | Model Core, Infrastructure, constraints/index, baseline SQL-first, seed test, ledger/projection, idempotency, counters | T02 | Catalog hiện hữu và database test đạt qua TLS. Bootstrap, seed, các ràng buộc nền tảng và diễn tập rollback đạt trên SQL Server test riêng | DONE |
 | T04 | G1 | Auth, 3 roles, permission, token refresh/revoke, audit, user/settings API và UI login | T02/T03 | FR-01, FR-17 phạm vi T04, TST-01/15/16 phạm vi T04, API trên SQL Server và WinForms qua HTTPS đã kiểm chứng | DONE |
-| T05 | G1 | WinForms shell, REST client, cấu hình endpoint, TLS, status offline, thử Windows Service và 2 máy LAN | T02/T04 | NFR-06/07, UI-01/02 shell, TST-22/25; còn nghiệm thu màn hình/DPI, LAN hai máy và Windows Service thực tế | IN PROGRESS |
-| T06 | G2 | Catalog hàng/đơn vị/quy đổi/barcode, đối tác, kho/quỹ; list/search/paging và UI | T03/T04/T05 | FR-02/03/04, UI-03/04/05, TST-02/03 | TODO |
+| T05 | G1 | Nền tảng WinForms và nghiệm thu môi trường triển khai | T02/T04 | T05-A và T05-B đều đạt | IN PROGRESS |
+| T05-A | G1 | MainForm, LoginForm, điều hướng, phân quyền, phiên, REST client, mất/khôi phục kết nối, publish và kiểm thử | T02/T04 | UI-01/02, 1366×768 ở DPI 100%, HTTPS loopback và hồi quy | DONE |
+| T05-B | G1 | DPI thực 125%/150%, Windows Service dưới SCM và tự khởi động, HTTPS LAN hai PC, cô lập cổng SQL, firewall, restart/rollback | T05-A | NFR-06/07, TST-22/25 trên môi trường triển khai | BLOCKED |
+| T06 | G2 | Catalog hàng/đơn vị/quy đổi/barcode, đối tác, kho/quỹ; list/search/paging và UI | T03/T04/T05-A | FR-02/03/04 phần danh mục, UI-03/04/05, TST-02/03 phần danh mục | DONE |
 | T07 | G2 | Import preview/commit CSV/Excel và opening stock/AR/AP/cash, đối chiếu, template file | T03/T06 | FR-04/20, BR-03, TST-04/31; idempotent | TODO |
 | T08 | G2 | Lệnh post mua và thanh toán; draft/posted; cost bình quân, stock/cash/AP atomic, UI mua | T06/T07 | FR-06/09/10 phần mua, BR-01/02/04/10/13, TST-05/10/29 | TODO |
 | T09 | G2 | Lệnh post bán; discount, multi-unit, stock/cost/AR/cash atomic, customer retail, idempotency, UI bán/check kho | T08 | FR-05/09, BR-01/05/13, TST-06–10/27/28; test concurrent thật | TODO |
@@ -26,8 +28,10 @@ Chọn nhiệm vụ theo phụ thuộc, mỗi nhiệm vụ gồm kết quả, tr
 | T14 | G3 | Print preview và print snapshot A4 chứng từ/báo cáo, hiển thị bảng kê, xử lý lỗi máy in/print again | T08/T09/T11/T13 | FR-09/16/17, TST-19/30; test máy in Windows pending nếu thiếu | TODO |
 | T15 | G4 | Backup/verify tự động/ngày và thủ công, retention, admin UI, reconciliation report, runbook restore DB thử | T03/T11/T12/T13 | FR-18/19, NFR-04/08, TST-20/26; đo RPO/RTO | TODO |
 | T16 | G4 | Security review, concurrency tests, load/performance, UI keyboard/DPI/Vietnamese, regression; fix P0/P1 | T04/T09–T15 | TST-01–31; NFR-01..08; kết quả PASS/FAIL/NOT RUN minh bạch | TODO |
-| T17 | G4 | Đóng gói server/client, config HTTPS/firewall, migration/update/rollback checklist, README hướng dẫn | T05/T15/T16 | TST-22/25 trên 2 PC; rebuild sạch; nghiệm thu deployment | TODO |
-| T18 | G5 | Pilot cửa hàng ít nhất 2 tuần, dữ liệu đã được cho phép, đối chiếu hàng ngày, ghi lỗi và quyết định | T17 | ROADMAP G5; 0 sai lệch, 0 P0/P1, chủ dự án nghiệm thu | TODO |
+| T17 | G4 | Đóng gói server/client, config HTTPS/firewall, migration/update/rollback checklist, README hướng dẫn | T05-A/T05-B/T15/T16 | TST-22/25 trên 2 PC; rebuild sạch; nghiệm thu deployment | TODO |
+| T18 | G5 | Pilot cửa hàng ít nhất 2 tuần, dữ liệu đã được cho phép, đối chiếu hàng ngày, ghi lỗi và quyết định | T17/T05-B | ROADMAP G5; 0 sai lệch, 0 P0/P1, chủ dự án nghiệm thu | TODO |
+
+T06 được triển khai sau T05-A theo thứ tự phát triển có điều kiện. T05-B vẫn là điều kiện bắt buộc trước nghiệm thu triển khai thực tế, T17 và T18. T05 chỉ chuyển sang DONE khi cả hai nhóm đạt.
 
 T01 đã kiểm tra máy phát triển và bộ công cụ. Số PC cửa hàng, LAN, máy in và nhu cầu nhập dữ liệu WESTSOFT cũ còn mở để xác nhận trước triển khai. T04 cần phần Settings tối thiểu. T06 hoàn thiện store/kho. FR-17 in/cấu hình thuộc T14/T17. FR-19 audit cốt lõi phát triển xuyên suốt, reconciliation thuộc T15.
 
@@ -93,3 +97,17 @@ Mỗi lần làm xong cập nhật bảng (ngày, ID, kết quả, lệnh build/
 - Restore, build Release và test chạy lại toàn solution đạt **36 PASS, 0 FAIL, 0 SKIP, 0 lỗi build, 0 cảnh báo**. Ba ca mới kiểm bố cục WinForms ở vùng logic tương đương ba mức Scale, thao tác Tab, tên dài và các mục thanh trạng thái. Kiểm màn hình 1366×768 và DPI 96 đã đạt, ảnh ghi từ LoginForm và MainForm đang chạy bằng fixture. Lần thử 125% có 1 ca FAIL tại bước kiểm môi trường (`DeviceDpi` và Win32 `GetDpiForWindow` đều trả 96, yêu cầu 120). Chưa kiểm bố cục ở DPI 125% thật và chưa chạy 150% thật.
 - Hai gói publish Windows x64 đã dựng lại. `scripts/verify-t05-deployment.ps1` dùng fixture SQL, kiểm tra đầu vào và runtime, dọn chứng chỉ/cấu hình/thư mục tạm, trả bốn kết quả PASS cho liveness, readiness qua HTTPS, trust mặc định và sai hostname. `scripts/manage-t05-test-service.ps1` qua parser, Plan và mô phỏng Install/Remove với `-WhatIf`. Phép thử đã xác minh script HTTPS từ chối tên database nghiệp vụ trước khi kết nối.
 - Máy phát triển chưa có service test. Network profile hiện hành Public, firewall Public và Private đều tắt. Listener SQL 1433 và 52246 đang mở trên mọi giao diện, và rule 1433 hiện có cho phép nguồn bất kỳ. Chứng chỉ hiện hữu đã được gán cho SQL. Cần môi trường test với firewall đạt điều kiện, chứng chỉ riêng API và tài khoản service đã chuẩn bị. Chưa có PC thứ hai, chưa đo được khả năng truy cập các cổng SQL từ client. Giữ **IN PROGRESS**. [Quy trình tiếp tục nghiệm thu](README.md#t052--nghiệm-thu-hai-pc-và-màn-hình)
+
+### T05-A / T05-B · Tái kiểm tra ngày 21/12/2026
+
+- Checkpoint trước T06 là `15aa9e7`. Restore/build Release đạt 0 cảnh báo và 0 lỗi. Regression T01–T05 đạt 36 PASS, 0 FAIL, 0 SKIP trên SQL Server fixture qua TLS. Gói API đã publish trả `Healthy` cho liveness/readiness qua HTTPS loopback, từ chối chứng chỉ ngoài trust và hostname ngoài SAN.
+- Kiểm lại 1366×768 ở DPI 100% với LoginForm và MainForm thật, chụp hai ảnh trong `artifacts/t05-a-recheck` và phục hồi chế độ màn hình trước khi thử. T05-A đạt.
+- T05-B giữ **BLOCKED**. Cả ba firewall profile hiện đều bật dù báo cáo T05.2 ghi hai profile tắt. Vẫn còn rule 1433 rộng, listener SQL trên mọi giao diện, chưa có kết quả từ PC thứ hai, DPI 125%/150% thực và Windows Service dưới SCM. [Kiểm tra mạng và phương án hoàn tác](README.md#kiểm-tra-mạng-chỉ-đọc-và-phương-án-t05-b)
+
+### T06 · Danh mục ngày 21/12/2026
+
+- Đã tích hợp bảy danh mục qua API và WinForms. Tái sử dụng schema SQL-first và khóa ngoại lịch sử. BR-04 quy định `LastPurchasePrice` do luồng mua ghi, nên danh mục chỉ hiển thị giá nhập gần nhất với `CostRead`. Đổi đơn vị cơ sở yêu cầu nhập lại hệ số. Mã và barcode được đối chiếu cả ở API và database.
+- Chạy `dotnet restore SalesManagement.sln --disable-parallel -m:1`, `dotnet build SalesManagement.sln -c Release --no-restore -m:1` và `dotnet test SalesManagement.sln -c Release --no-build --no-restore`. Restore và build đạt, 0 lỗi và 0 cảnh báo. Hồi quy **45 PASS, 0 FAIL, 0 SKIP** gồm 36 ca T01–T05 và 9 ca T06. Publish Windows x64 đạt cho API và Desktop trong `artifacts/publish/t06`.
+- API publish xác minh HTTPS loopback, liveness/readiness có kết nối SQL TLS, hai ca từ chối TLS, đăng nhập fixture và đọc danh sách có bearer ở cả bảy endpoint.
+- Fixture `SalesManagement_T04_T06_20261221` phục hồi từ bản sao COPY_ONLY của database test T03. Dùng SQL Server thật qua TLS, baseline `SalesManagement.sql` giữ nguyên. Lần chạy ban đầu phát hiện lỗi 500 do deadlock khi cập nhật đồng thời. Catalog xử lý xung đột SQL thành 409 và dùng chung khóa theo transaction với tác vụ quản trị. Chạy lại bộ test chung đạt.
+- TST-02/TST-03 đạt phần danh mục và bảo toàn dữ liệu lịch sử fixture. Đã mô phỏng barcode qua phím Enter. Kiểm máy quét thật, luồng ghi sổ và tạo công nợ qua API nghiệp vụ chưa chạy. Ảnh chụp từ WinForms đang chạy với HTTP fixture nằm trong `artifacts/t06-screenshots`. [Ma trận nghiệm thu](TEST_PLAN.md#7-nghiệm-thu-t06)

@@ -91,7 +91,19 @@ Các ca WinForms dùng cửa sổ thật với phản hồi API giả lập. B�
 | 1366×768 ở DPI 100% | PASS | T05.2 chạy WinForms thực trên màn hình 1366×768, vùng làm việc 1366×720, DPI 96 ở cả LoginForm và MainForm. Có ảnh từ hai form. |
 | Màn hình vật lý 1366×768 và DPI 125%, 150% | BLOCKED | Ở lần thử 125%, Windows và WinForms cùng trả DPI 96 thay vì 120 nên ca dừng ở bước xác minh môi trường. Chưa chạy 150% thật. Ba ca bố cục theo kích thước logic và khả năng đi qua các nút bằng Tab đã đạt. |
 | NFR-07/TST-25 · Publish API và Desktop, API cấu hình Deployment | PASS | T05.2 publish lại Windows x64. Probe HTTPS đo `live` và `ready` trả `Healthy`, từ chối chứng chỉ không tin cậy và hostname ngoài SAN. |
-| NFR-06/TST-22 · Kết nối HTTPS hai PC, ngắt Internet khi LAN còn, mất/khôi phục LAN | BLOCKED | Chủ dự án xác nhận chưa có PC thứ hai. Từ PC client còn phải xác minh cổng SQL thực tế. Server phát triển có listener 1433 và 52246 trên mọi giao diện. |
-| TST-22/TST-25 · Cài, dừng, khởi động lại và gỡ Windows Service, kiểm tra rollback | BLOCKED | `Plan`, `Install -WhatIf` và `Remove -WhatIf` đã thử. Cần máy test đạt điều kiện firewall, chứng chỉ API, tài khoản dịch vụ, quyền SQL và phê duyệt thao tác SCM. |
+| T05-B · HTTPS hai PC, ngắt Internet khi LAN còn, mất/khôi phục LAN | BLOCKED | Chưa có PC thứ hai để chạy TST-22. |
+| T05-B · Từ PC client xác minh cổng SQL bị chặn và firewall chỉ cho HTTPS API từ IP đã duyệt | BLOCKED | Cả ba profile firewall đã bật. Rule TCP 1433 vẫn mở rộng và listener SQL vẫn bind mọi giao diện. Cần duyệt kế hoạch và kiểm thử từ các PC LAN. |
+| T05-B · Cài Windows Service dưới SCM, tự khởi động, restart và rollback | BLOCKED | `Plan`, `Install -WhatIf` và `Remove -WhatIf` đã thử. Cần máy test đạt điều kiện firewall, chứng chỉ API, tài khoản dịch vụ, quyền SQL và phê duyệt thao tác SCM. |
 
-TST-22 phần ghi sổ, idempotency và tra cứu giao dịch, cùng TST-25 phần nâng cấp schema và triển khai đầy đủ, sẽ được nghiệm thu khi các chức năng tương ứng sẵn sàng. T05 chưa đạt điều kiện `DONE` khi còn các ca Windows/LAN/SCM ở trên.
+T05-A đạt khi các dòng PASS phía trên đã kiểm chứng. T05 tổng thể giữ IN PROGRESS đến khi T05-B đạt. T06 được phép phụ thuộc T05-A. T05-B bắt buộc tại T17 và T18. TST-22 phần ghi sổ, idempotency và tra cứu giao dịch, cùng TST-25 phần nâng cấp schema và triển khai đầy đủ, sẽ được nghiệm thu khi các chức năng tương ứng sẵn sàng.
+
+## 7. Nghiệm thu T06
+
+Bộ integration chạy ASP.NET Core TestServer và SQL Server 2022 với TLS trên fixture riêng. Các giao dịch lịch sử dùng bản ghi tổng hợp được tạo trực tiếp trong fixture. Kiểm thử WinForms mở cửa sổ thật với HTTP fixture, có ảnh trong `artifacts/t06-screenshots`. Các phạm vi T06 dưới đây đạt kiểm thử, ghi trong `artifacts/test-results/t06-release.trx` cùng 36 ca hồi quy T01–T05. Tổng cộng 45 PASS, 0 FAIL, 0 SKIP.
+
+| Phạm vi | Kiểm chứng T06 | Phần nghiệm thu theo nhiệm vụ phụ thuộc |
+|---|---|---|
+| FR-02 / UI-03 / TST-02 | Tạo hàng và nhiều đơn vị, trùng mã/barcode/đơn vị, hệ số không hợp lệ, precision 6, ví dụ 2 × 12 + 3 = 27, nhập barcode bằng bàn phím và Enter, truy vấn tên tiếng Việt, lọc nhóm, phân trang, rowversion và snapshot hệ số trên dòng lịch sử fixture. | Quét bằng thiết bị thật và ghi chứng từ qua luồng bán/mua. |
+| FR-03 / UI-04 / TST-03 | Đối tác hai vai trò, tìm theo mã/tên/điện thoại, giữ lịch sử khi ngừng sử dụng, hai bản ghi nợ AR/AP độc lập trên fixture. | Luồng tạo, thanh toán và đối chiếu công nợ phát sinh qua API nghiệp vụ. |
+| FR-04 / UI-05 | Danh mục kho, mặc định, bảo vệ kho mặc định đang dùng, tài khoản quỹ tiền mặt/chuyển khoản. | Nhập và ghi sổ đầu kỳ tại T07, quản lý giao dịch ở các nhiệm vụ tiếp theo. |
+| Quyền API và WinForms | Từ chối ghi khi chỉ có CatalogRead, kiểm tra CatalogWrite và CostRead, xem chi tiết chỉ đọc, lỗi cạnh trường, mất kết nối và tải lại khi khôi phục hoặc xung đột. | DPI thực 125%/150%, kiểm thử qua LAN và SCM thuộc T05-B. |

@@ -318,13 +318,7 @@ public sealed class AdministrationService(AppDbContext db, IPasswordHasher<User>
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            await db.Database.ExecuteSqlRawAsync(
-                """
-                DECLARE @result int;
-                EXEC @result = sys.sp_getapplock @Resource = N'SalesManagement.Administration',
-                    @LockMode = N'Exclusive', @LockOwner = N'Transaction', @LockTimeout = 5000;
-                IF @result < 0 THROW 51040, N'Administration lock unavailable.', 1;
-                """, cancellationToken);
+            await AdministrationStore.AcquireWriteLockAsync(db, cancellationToken);
             var result = await operation();
             await transaction.CommitAsync(cancellationToken);
             return result;

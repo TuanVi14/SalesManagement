@@ -1,5 +1,6 @@
 using SalesManagement.Contracts.Authentication;
 using SalesManagement.Desktop.Forms.Authentication;
+using SalesManagement.Desktop.Forms.Catalog;
 using SalesManagement.Desktop.Services.ApiClient;
 using SalesManagement.Desktop.Services.Authentication;
 
@@ -67,9 +68,9 @@ public sealed partial class MainForm : Form
             RebuildMenu(modules);
             ShowPage(modules.FirstOrDefault(module => module.Key == _selectedPage) ?? modules[0]);
         }
-        else if (permissionsChanged && _selectedPage == "Overview")
+        else if (permissionsChanged)
         {
-            ShowPage(modules[0]);
+            ShowPage(modules.First(module => module.Key == _selectedPage));
         }
     }
 
@@ -107,7 +108,11 @@ public sealed partial class MainForm : Form
         }
 
         DisposeChildren(pageBody);
-        pageBody.Controls.Add(module.Key == "Overview" ? CreateDashboard() : new Label
+        var catalog = _session is not null && _permissions.Contains("CatalogRead")
+            ? new CatalogPages(_session, _permissions.Contains("CatalogWrite"), _permissions.Contains("CostRead"),
+                exception => EndSessionAsync(ApiFailure.GetMessage(exception), revoke: false)).Create(module.Key)
+            : null;
+        pageBody.Controls.Add(module.Key == "Overview" ? CreateDashboard() : catalog ?? new Label
         {
             Text = "Chức năng này chưa được triển khai.",
             AutoSize = true,
@@ -178,6 +183,7 @@ public sealed partial class MainForm : Form
                 if (!_ending)
                 {
                     ApplyProfile(profile);
+                    RestoreCatalogConnection(pageBody);
                     ShowNotice(null);
                 }
             }
@@ -263,6 +269,16 @@ public sealed partial class MainForm : Form
     {
         connectionNotice.Text = message ?? string.Empty;
         connectionNotice.Visible = message is not null;
+    }
+
+    private static void RestoreCatalogConnection(Control parent)
+    {
+        foreach (Control item in parent.Controls)
+        {
+            if (!item.Visible) continue;
+            if (item is ICatalogPage catalog) catalog.RestoreConnection();
+            else RestoreCatalogConnection(item);
+        }
     }
 
     private static string RoleCaption(string code) => code switch

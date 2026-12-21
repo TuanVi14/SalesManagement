@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting.WindowsServices;
 using SalesManagement.Api.Administration;
 using SalesManagement.Api.Authentication;
+using SalesManagement.Api.Catalog;
 using SalesManagement.Infrastructure;
 using SalesManagement.Infrastructure.Administration;
 
@@ -42,6 +43,7 @@ builder.Services.AddHealthChecks();
 builder.Services.AddSalesManagementInfrastructure(builder.Configuration);
 builder.Services.AddSalesManagementAuthentication();
 builder.Services.AddSalesManagementAdministration();
+builder.Services.AddScoped<CatalogService>();
 
 var app = builder.Build();
 

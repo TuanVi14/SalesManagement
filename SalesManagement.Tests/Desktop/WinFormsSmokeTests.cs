@@ -11,7 +11,7 @@ using FormsTimer = System.Windows.Forms.Timer;
 
 namespace SalesManagement.Tests.Desktop;
 
-public sealed class WinFormsSmokeTests(ITestOutputHelper output)
+public sealed partial class WinFormsSmokeTests(ITestOutputHelper output)
 {
     private static readonly string[] CashierModules =
         ["Overview", "Sales", "Returns", "Products", "Partners", "Inventory", "Cash"];

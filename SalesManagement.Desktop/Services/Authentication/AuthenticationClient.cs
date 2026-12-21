@@ -14,7 +14,7 @@ public enum HealthState
     Unreachable
 }
 
-public sealed class AuthenticationClient : IDisposable
+public sealed partial class AuthenticationClient : IDisposable
 {
     private const string AuthPath = "api/v1/auth/";
     private readonly HttpClient _http;

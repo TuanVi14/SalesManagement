@@ -57,8 +57,8 @@ JSON UTF-8, ngày kinh doanh ISO 8601 YYYY-MM-DD, thời điểm UTC có offset 
 | /auth/me | GET tên đăng nhập, tên hiển thị, tên cửa hàng, mã vai trò và quyền hiện hành của phiên đã đổi mật khẩu |
 | /users, /users/{id}, /users/{id}/reset-password, /roles | GET/POST/PATCH theo chức năng. Các thao tác yêu cầu `UserAdmin` |
 | /settings | GET/PATCH thông tin cửa hàng với `SettingsWrite` |
-| /products, /units, /product-groups | GET/POST/PATCH; id; vô hiệu thay xóa |
-| /partners, /partner-groups, /warehouses | GET/POST/PATCH; id |
+| /products, /units, /product-groups | GET danh sách/chi tiết, POST tạo, PATCH cập nhật, PATCH `/{id}/status` |
+| /partners, /partner-groups, /warehouses, /cash-accounts | GET danh sách/chi tiết, POST tạo, PATCH cập nhật, PATCH `/{id}/status` |
 | /stock/availability | GET theo warehouseId, productId; thông tin tồn và thời điểm |
 | /documents | GET/POST nháp với docType; filter; POST tạo nháp |
 | /documents/{id} | GET/PATCH nháp; rowVersion/If-Match |
@@ -78,8 +78,13 @@ JSON UTF-8, ngày kinh doanh ISO 8601 YYYY-MM-DD, thời điểm UTC có offset 
 
 Ví dụ lệnh ghi sổ client gửi `POST /api/v1/documents/123/post`, header `Idempotency-Key: <UUID>` và body `{"expectedVersion":"<rowversion-base64>"}`. Server xác minh version, snapshot giá/đơn vị, quyền, đối tác, hạn nợ, tồn kho, tiền; trả `{"id":123,"number":"BH-2026-000001","status":"Posted","total":1750000,"paid":500000,"outstanding":1250000}` (minh họa). Khi phản hồi mất, client giữ key gốc, hỏi lại trạng thái bằng GET hoặc retry POST cùng key, không sinh key mới cho cùng ý định. Cùng key nhưng khác payload => 409 IDEMPOTENCY_MISMATCH.
 
+Danh mục T06 phân trang từ 1, mặc định 50 và tối đa 200 mục. `sort` nhận `code`, `name` hoặc `id`, có `descending`. Lọc theo `isActive`, `search`, và theo nhóm, loại hoặc vai trò đối tác tùy tài nguyên. Cập nhật gửi DTO chỉnh sửa đầy đủ kèm `rowVersion` Base64. Đổi trạng thái gửi `isActive` và `rowVersion` tới `/{id}/status`. Trùng khóa hoặc phiên bản cũ trả 409, dữ liệu vi phạm quy tắc trả 422. ProblemDetails dùng mã lỗi ổn định và `fieldErrors` khi xác định được trường.
+
+Danh mục dùng store cấu hình duy nhất ở server. API yêu cầu `CatalogRead` để đọc và `CatalogWrite` cho lệnh ghi. `LastPurchasePrice` là giá nhập gần nhất theo BR-04, chỉ trả cho người có `CostRead`. Giá vốn đến từ nghiệp vụ sổ kho. Server dùng `Vietnamese_100_CI_AS` để tìm mã/tên và kiểm tra trùng mã/barcode giữa các bản ghi, đồng thời dựa vào ràng buộc duy nhất của schema. Danh mục giữ khóa ngoại, cập nhật trạng thái thay xóa và ghi audit cùng transaction. Kho mặc định sử dụng `Stores.DefaultWarehouseId`. Quỹ tiền mặt và chuyển khoản là hai phương thức trong schema hiện hữu.
+
 ## 5. Xử lý đồng thời và transaction
 
+- Lệnh ghi danh mục dùng cùng khóa SQL theo transaction với cập nhật thiết lập cửa hàng để giữ thứ tự truy cập store, user và audit. Ràng buộc unique và rowversion vẫn kiểm tra bản ghi trước khi commit.
 - Một request post/void giữ transaction DB xuyên suốt số chứng từ, idempotency, tài liệu, ledger, allocations và projections. Server phát số từ counter theo docType/năm trong transaction; duplicate key DB là hàng rào cuối. Transaction đủ ngắn; không gọi máy in hoặc external I/O trong transaction.
 - Dùng SQL Server row lock/update lock trên các dòng stock balance theo thứ tự (warehouseId, productId), đọc và kiểm tra số dư dưới lock, cập nhật condition `QuantityBase >= required`, tính giá vốn dưới cùng lock. Tạo dòng balance thiếu dưới ràng buộc unique; xử lý race bằng retry transaction có giới hạn. Khóa các dòng payable/receivable và cash account theo thứ tự ổn định; kiểm tra amount và business date. Tính toán giá vốn tập trung. Không dùng SELECT tự do rồi ghi số dư cũ.
 - RowVersion cho stale draft/catalog/projection; nếu xung đột trả 409, UI tải lại và yêu cầu quyết định. Deadlock/transient failure retry toàn transaction với cùng key; unique constraint và lưu request hash/result cùng transaction. Không retry vô hạn.

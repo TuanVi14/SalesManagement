@@ -4,7 +4,7 @@ using SalesManagement.Desktop.Services.ApiClient;
 
 namespace SalesManagement.Desktop.Services.Authentication;
 
-public sealed class SessionManager(AuthenticationClient client, Uri endpoint, SessionResponse tokens, TimeProvider? clock = null)
+public sealed partial class SessionManager(AuthenticationClient client, Uri endpoint, SessionResponse tokens, TimeProvider? clock = null)
 {
     private static readonly TimeSpan RefreshAhead = TimeSpan.FromSeconds(30);
     private readonly SemaphoreSlim _gate = new(1, 1);

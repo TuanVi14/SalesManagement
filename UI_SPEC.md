@@ -19,15 +19,17 @@ flowchart TD
 
 Khung chính: thanh tiêu đề tên cửa hàng và người dùng; sidebar theo module; nội dung tab hoặc panel điều hướng; thanh trạng thái server, thời gian cập nhật, vai trò; menu đăng xuất/đổi mật khẩu. Menu ẩn mục không có quyền; API vẫn kiểm quyền. Các nhóm Chi tiết/Bảng kê sử dụng cùng nguồn dữ liệu. Giữ vị trí lọc khi quay lại, cho tải lại rõ ràng. Không mở nhiều Form modal không cần thiết.
 
+Danh mục T06 dùng bảng phân trang, ô tìm kiếm, bộ lọc theo tài nguyên và hộp thoại chi tiết. `CatalogRead` cho phép xem chi tiết. `CatalogWrite` cho phép lưu hoặc đổi trạng thái sau xác nhận. Khi gặp 409, giao diện yêu cầu tải lại để người dùng đối chiếu với dữ liệu mới. Đổi đơn vị cơ sở yêu cầu kiểm tra lại barcode và nhập lại hệ số theo đơn vị cơ sở mới.
+
 ## 3. Màn hình và tiêu chí UI
 
 | ID | Màn hình | FR / Nội dung / thao tác |
 |---|---|---|
 | UI-01 | Đăng nhập/kết nối | FR-01/17; tên user, mật khẩu masked, URL server ở cấu hình, trạng thái kết nối, login/đổi mật khẩu; không lưu mật khẩu. |
 | UI-02 | Tổng quan | FR-21; KPI doanh thu thuần ngày, số giao dịch, phải thu/trả nếu có quyền, hàng thấp; khoảng kỳ, làm mới, drill-down. |
-| UI-03 | Hàng hóa | FR-02; toolbar thêm/sửa/ngừng, search mã/tên/barcode, nhóm/loại, grid mã/tên/ĐVT/giá/active; chi tiết đơn vị cơ sở + phụ, factor, barcode, minStock; validate trùng. Giá vốn chỉ admin. |
+| UI-03 | Hàng hóa | FR-02; toolbar thêm/sửa/ngừng, tìm mã/tên/barcode, lọc nhóm/loại/trạng thái. Tab Hàng hóa, Nhóm hàng và Đơn vị tính. Chi tiết có đơn vị cơ sở, đơn vị quy đổi, hệ số, barcode, giá bán và tồn tối thiểu. Giá nhập gần nhất chỉ hiển thị với `CostRead`. |
 | UI-04 | Đối tác | FR-03; lọc khách/cung ứng/cả hai, mã/tên/điện thoại/khu vực/nhóm, tên tắt, địa chỉ, lịch sử quyền; không xóa có phát sinh. |
-| UI-05 | Kho và thiết lập ban đầu | FR-04/17; danh sách kho, mở đầu kỳ stock/AR/AP/quỹ, ngày, bảng preview, tổng, nguồn, nút xác nhận admin. |
+| UI-05 | Kho và thiết lập ban đầu | FR-04/17; T06 có tab Kho hàng và Danh mục quỹ, chọn kho mặc định và phương thức quỹ. T07 thực hiện mở đầu kỳ stock/AR/AP/quỹ, ngày, bảng preview, tổng, nguồn và nút xác nhận admin. |
 | UI-06 | Hóa đơn bán | FR-05/09; detail/list, ngày, đối tác, địa chỉ, mã, kho, dòng hàng, ĐVT, lượng, giá, KM, tiền, CK, ghi chú, hạn nợ, nợ cũ, thanh toán, nợ mới; lưu nháp/ghi sổ/hủy/in; kiểm tra tồn. |
 | UI-07 | Hóa đơn mua | FR-06/09; giống UI-06, nhà cung cấp bắt buộc, giá mua, AP và thanh toán; phân biệt rõ nhập và bán. |
 | UI-08 | Trả hàng | FR-07/08; tìm hóa đơn gốc, chọn dòng, lượng còn trả, giá trị đối trừ, hoàn tiền, kho; preview tác động, lý do, post. |

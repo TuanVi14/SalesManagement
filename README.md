@@ -1,6 +1,6 @@
 # SalesManagement — Phần mềm quản lý bán hàng
 
-Bộ đặc tả phát triển v0.1.0 | Nền tảng T01–T04 và khung ứng dụng T05
+Bộ đặc tả phát triển v0.1.0 | Nền tảng T01–T05 và danh mục T06
 
 ## Mục tiêu
 
@@ -148,6 +148,41 @@ dotnet test SalesManagement.Tests -c Release --filter FullyQualifiedName~AuthAdm
 
 ## T05 · Chạy Desktop và kết nối LAN
 
+T05-A bao gồm nền tảng Desktop, publish, HTTPS loopback và kiểm thử ở 1366×768 với DPI 100%. T05-B bao gồm DPI thực 125% và 150%, Windows Service tự khởi động, HTTPS hai PC, cô lập SQL, firewall và thử khởi động lại/hoàn tác. T06 có thể bắt đầu sau T05-A. T05-B vẫn bắt buộc trước nghiệm thu triển khai T17 và pilot T18. [Trạng thái từng nhóm](TASKS.md)
+
+### Kiểm tra mạng chỉ đọc và phương án T05-B
+
+Ngày 21/12/2026, profile mạng hiện hành là Public. Cả Domain, Private và Public đều bật firewall với `BlockInbound,AllowOutbound`. Rule `SQL Server TCP 1433` vẫn cho phép mọi nguồn trên cả ba profile. Instance `TUANVI` lắng nghe TCP 1433 và 55734 trên mọi giao diện IPv4/IPv6. Instance `MSI` của SalesManagement lắng nghe TCP 52246 trên mọi giao diện IPv4/IPv6. SQL Browser chạy trên UDP 1434 và TCP 2382. Chưa kiểm tra khả năng truy cập từ PC thứ hai.
+
+Instance `MSI` đã nạp chứng chỉ Server Authentication còn hạn đến 19/12/2029. Phiên kiểm tra với `sqlcmd -E -N` xác minh chứng chỉ và SQL báo `encrypt_option=TRUE`. DMV cũng ghi nhận 83 phiên TCP cục bộ dùng `encrypt_option=FALSE` khi `ForceEncryption=0`. API publish kiểm tra thành công `/health/ready` trên fixture với `Encrypt=True;TrustServerCertificate=False`. Cần kiểm kê các ứng dụng dùng SQL, kể cả ứng dụng chạy theo lịch, trước khi sửa cấu hình dùng chung.
+
+Các lệnh sau dùng trong cửa sổ bảo trì đã duyệt, tại console máy chủ. Chuẩn bị IP máy chủ và danh sách IP client được duyệt, đường dẫn đúng executable, bản sao cấu hình API và giá trị TCP/chứng chỉ cũ của từng instance. Người quản trị xác minh rule hiệu lực từ Group Policy và PersistentStore trước khi lưu tên nội bộ của mọi rule cần đổi. [Windows Firewall](https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/netsh-advfirewall)
+
+```powershell
+Get-NetConnectionProfile
+Get-NetFirewallProfile -PolicyStore ActiveStore
+$sqlRules = Get-NetFirewallRule -PolicyStore ActiveStore -DisplayName 'SQL Server TCP 1433'
+$sqlRules | Get-NetFirewallPortFilter
+$sqlRules | Get-NetFirewallAddressFilter
+$sqlRules | Get-NetFirewallApplicationFilter
+$sqlRules | Get-NetFirewallServiceFilter
+Get-NetTCPConnection -State Listen
+netsh advfirewall export "$approvedFirewallBackup"
+```
+
+1. Xác minh LAN tin cậy tại cửa hàng rồi chuyển đúng interface sang Private bằng `Set-NetConnectionProfile -InterfaceIndex $lanInterface -NetworkCategory Private`. Giữ firewall bật và chỉ áp dụng chính sách cho mạng đã duyệt. Tạo rule API và đối chiếu các rule mở rộng sẵn có trước khi nghiệm thu.
+
+   ```powershell
+   New-NetFirewallRule -Name 'SalesManagement-HTTPS-LAN' -Direction Inbound -Action Allow `
+       -Profile Private -Protocol TCP -LocalPort 7443 -LocalAddress $apiIp `
+       -RemoteAddress $approvedPcIps -Program $apiExe
+   ```
+
+2. Đối chiếu ứng dụng phụ thuộc `TUANVI` trước khi thu hẹp rule 1433. Nếu có client SQL từ xa đang dùng, tạo rule thay thế theo IP, profile, cổng và chương trình đã được chủ ứng dụng duyệt, xác minh hoạt động rồi dùng `Disable-NetFirewallRule -Name $sqlAnyRuleId` cho rule rộng đã xác định chính xác. Giữ cấu hình SQL Browser trong khi còn phụ thuộc.
+3. Với `MSI`, kiểm tra các ứng dụng cục bộ đang dùng cổng động và named instance. Sau khi kiểm chứng khả năng tương thích, dùng SQL Server Configuration Manager của đúng instance để đặt `Listen All = No`, bật IPv4 loopback, bỏ dynamic port, đặt cổng tĩnh còn trống và tắt các IP khác. Nếu phải duy trì client từ xa trên instance hiện tại, tách instance cho SalesManagement trước khi giới hạn listener. Kiểm riêng chứng chỉ và quyền SQL bằng tài khoản service. Cập nhật cấu hình ngoài repo với `Server=tcp:127.0.0.1,<port>;HostNameInCertificate=<DNS trong SAN>;Encrypt=True;TrustServerCertificate=False` cùng các tùy chọn xác thực đã duyệt. Sau phê duyệt dùng `Restart-Service -Name 'MSSQL$MSI'` rồi `Restart-Service -Name 'SalesManagementApi'` khi service đã cài. Khởi động lại SQL làm gián đoạn mọi phiên của instance. [TCP/IP của SQL Server](https://learn.microsoft.com/en-us/sql/tools/configuration-manager/tcp-ip-properties-ip-addresses-tab) · [Xác minh TLS của SqlClient](https://learn.microsoft.com/en-us/sql/connect/ado-net/encryption-and-certificate-validation)
+4. Từ PC được duyệt, kiểm tra HTTPS readiness và đăng nhập. Từ PC ngoài danh sách kiểm tra HTTPS bị chặn. Kiểm tra cổng SQL thực tế từ cả hai nhóm máy và kiểm thử ứng dụng SQL khác theo danh sách đã duyệt. Khởi động lại host, kiểm service tự chạy, kết nối API và hành vi rollback.
+5. Hoàn tác tại console bằng cấu hình API cũ và cấu hình TCP/chứng chỉ của instance đã lưu, rồi khởi động lại các service liên quan. Gỡ rule API bằng `Remove-NetFirewallRule -Name 'SalesManagement-HTTPS-LAN'`, khôi phục rule đã đổi theo ID và profile đã ghi nhận bằng `Set-NetConnectionProfile -InterfaceIndex $lanInterface -NetworkCategory Public`. Chỉ nhập toàn bộ bản policy bằng `netsh advfirewall import "$approvedFirewallBackup"` sau khi xác nhận tác động đến các rule khác. Chạy lại readiness, login và kiểm thử các ứng dụng SQL phụ thuộc.
+
 Trên PC Windows có .NET 10 Desktop Runtime, đặt `SALESMANAGEMENT_API_URL` trong môi trường của phiên hoặc nhập URL HTTPS trên LoginForm. Development dùng URL in bởi profile `https` của API. Test trỏ tới API dùng database test riêng. Deployment dùng tên DNS nội bộ trùng SAN của chứng chỉ API, ví dụ `https://sales-api.example.internal:7443/`.
 
 ```powershell
@@ -155,9 +190,19 @@ $env:SALESMANAGEMENT_API_URL = 'https://sales-api.example.internal:7443/'
 dotnet run --project SalesManagement.Desktop -c Release
 ```
 
-Thử **Kiểm tra kết nối**, đăng nhập bằng tài khoản được cấp rồi xem vai trò và phiên bản ở MainForm. Tài khoản mới phải đổi mật khẩu rồi đăng nhập lại. Tổng quan hiển thị `—` cho chỉ số chưa có nguồn dữ liệu. Các mục được cấp quyền mở màn hình chờ. Khi mất kết nối, thanh trạng thái hiển thị lần kiểm tra gần nhất và tự cập nhật khi API sẵn sàng.
+Thử **Kiểm tra kết nối**, đăng nhập bằng tài khoản được cấp rồi xem vai trò và phiên bản ở MainForm. Tài khoản mới phải đổi mật khẩu rồi đăng nhập lại. Tổng quan hiển thị `—` cho chỉ số chưa có nguồn dữ liệu. Khi mất kết nối, thanh trạng thái hiển thị lần kiểm tra gần nhất và tự cập nhật khi API sẵn sàng.
 
 Trên PC LAN thứ hai, xác minh DNS phân giải đúng máy chủ, chuỗi CA của API đã được Windows tin cậy và `Invoke-RestMethod https://sales-api.example.internal:7443/health/ready` trả `Healthy`. Kiểm tra đăng nhập với ba vai trò, ngắt Internet khi LAN vẫn hoạt động, rồi ngắt và nối lại LAN để quan sát trạng thái. Ghi Windows scaling 100%, 125%, 150% và độ phân giải 1366×768 khi nghiệm thu. Xem [ma trận kiểm thử](TEST_PLAN.md#6-nghiệm-thu-t05).
+
+### T06 · Dùng và kiểm thử danh mục
+
+- **Hàng hóa** mở các tab Hàng hóa, Nhóm hàng và Đơn vị tính. Với sản phẩm mới, chọn đơn vị cơ sở rồi thêm đơn vị quy đổi, hệ số và barcode. Tìm theo mã, tên hoặc barcode. Có thể lọc thêm theo nhóm, loại và trạng thái.
+- **Đối tác** mở danh sách đối tác và nhóm. Có thể chọn đồng thời Khách hàng và Nhà cung cấp. Tìm theo mã, tên, tên tắt, điện thoại hoặc khu vực.
+- **Kho hàng** mở các tab Kho hàng và Danh mục quỹ. Chọn một kho đang hoạt động làm mặc định trước khi ngừng kho mặc định cũ. Khi tạo tài khoản quỹ, chọn Tiền mặt hoặc Chuyển khoản.
+
+`CatalogRead` mở danh mục. `CatalogWrite` cho phép thêm, sửa và đổi trạng thái. Giá nhập gần nhất dùng cột hiện hữu do nghiệp vụ mua cập nhật theo BR-04 và chỉ hiển thị cho người có `CostRead`. Khi gặp xung đột phiên bản, tải lại bản ghi trước khi lưu thay đổi. Số dư đầu kỳ và import thuộc T07.
+
+Bộ kiểm thử SQL T06 dùng `SALESMANAGEMENT_CATALOG_TEST_SQL_CONNECTION` trỏ đến fixture riêng đã có schema T03 và một store do regression T04 khởi tạo. Dùng kết nối có `Encrypt=True;TrustServerCertificate=False`. Fixture giữ các bản ghi tổng hợp được tạo trong phép thử. Để chạy riêng kiểm thử T06 trên Windows, chọn `--filter 'FullyQualifiedName~Catalog|FullyQualifiedName~QuantityConversion'`. Đặt `SALESMANAGEMENT_TEST_SCREENSHOT_DIR` nếu cần lưu ảnh WinForms đang chạy với dữ liệu mô phỏng.
 
 ## Publish và chuẩn bị Windows Service
 

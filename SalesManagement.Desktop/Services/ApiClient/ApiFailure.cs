@@ -33,6 +33,8 @@ public static class ApiFailure
             "Không thể xác thực yêu cầu. Vui lòng kiểm tra thông tin đăng nhập.",
         HttpRequestException { StatusCode: HttpStatusCode.Forbidden } =>
             "Tài khoản không được cấp quyền cho thao tác này.",
+        HttpRequestException { StatusCode: HttpStatusCode.Conflict } =>
+            "Không thể lưu do dữ liệu trùng, đã thay đổi hoặc đang được sử dụng. Hãy kiểm tra và tải lại danh mục.",
         HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } =>
             "Có quá nhiều yêu cầu. Vui lòng đợi rồi thử lại.",
         HttpRequestException { StatusCode: >= HttpStatusCode.InternalServerError } =>
