@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\SalesManagement.Contracts\SalesManagement.Contracts.csproj" />
+    <InternalsVisibleTo Include="SalesManagement.Tests" />
   </ItemGroup>
 
   <ItemGroup>

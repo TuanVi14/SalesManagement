@@ -1,6 +1,6 @@
 # Kiến trúc kỹ thuật
 
-SM-ARC | v0.1.0 | 17/12/2026 | Baseline đề xuất
+SM-ARC | v0.1.0 | Baseline 17/12/2026 | Cập nhật T11-B ngày 28/12/2026
 
 ## 1. Quyết định kiến trúc
 
@@ -64,8 +64,9 @@ JSON UTF-8, ngày kinh doanh ISO 8601 YYYY-MM-DD, thời điểm UTC có offset 
 | /documents/{id} | GET/PATCH nháp; rowVersion/If-Match |
 | /documents/{id}/post, /documents/{id}/void | POST với Idempotency-Key, expectedVersion, lý do hủy |
 | /documents/{id}/print-data | GET dữ liệu in từ snapshot, theo quyền |
-| /payments | GET/POST nháp thu/chi (allocations tùy loại) |
-| /payments/{id}/post, /payments/{id}/void | POST; như chứng từ |
+| /payments, /payments/{id} | GET danh sách/chi tiết phiếu độc lập, POST tạo nháp, PATCH sửa nháp kèm expectedVersion |
+| /payments/open-debts, /payments/fifo | GET khoản nợ dương theo partnerId/direction và gợi ý phân bổ theo IssueDate/ID |
+| /payments/{id}/post, /payments/{id}/void | POST ghi sổ kèm expectedVersion và Idempotency-Key. Hủy thuộc T12 |
 | /inventory-counts | GET/POST/PATCH nháp kiểm kê |
 | /inventory-counts/{id}/post | POST admin; kiểm tra snapshot/expectedVersion |
 | /opening-batches, /opening-batches/file | POST xem trước nhập tay hoặc CSV/XLSX; GET danh sách và chi tiết |
@@ -83,6 +84,8 @@ Ví dụ lệnh ghi sổ client gửi `POST /api/v1/documents/123/post`, header 
 Danh mục T06 phân trang từ 1, mặc định 50 và tối đa 200 mục. `sort` nhận `code`, `name` hoặc `id`, có `descending`. Lọc theo `isActive`, `search`, và theo nhóm, loại hoặc vai trò đối tác tùy tài nguyên. Cập nhật gửi DTO chỉnh sửa đầy đủ kèm `rowVersion` Base64. Đổi trạng thái gửi `isActive` và `rowVersion` tới `/{id}/status`. Trùng khóa hoặc phiên bản cũ trả 409, dữ liệu vi phạm quy tắc trả 422. ProblemDetails dùng mã lỗi ổn định và `fieldErrors` khi xác định được trường.
 
 Import T07 lưu metadata preview và các dòng gốc/chuẩn hóa ở `ImportBatches` và `ImportRows`. Đầu kỳ lưu nháp trong `OpeningBatches`, `OpeningLines` và kết quả preview trong `IdempotencyRequests.ResultJson`, giữ thông tin đơn vị và hệ số đã xem. Server kiểm tra lại từng dòng và hệ số trước khi ghi. Commit dùng transaction serializable, khóa ghi chung với danh mục, kiểm tra key và payload, lưu kết quả replay cùng audit và dữ liệu nghiệp vụ. Màn hình tra cứu trạng thái lô khi kết quả ghi chưa xác định.
+
+T08 dùng `/documents?docType=purchase` cho danh sách, `POST /documents` và `PATCH /documents/{id}` cho nháp, `POST /documents/{id}/post` cho ghi sổ theo `PurchasePost`. Thanh toán nháp gắn với chứng từ qua Payment, khi ghi sổ tạo ledger kho, AP, quỹ, audit và kết quả idempotency trong một transaction. Server tính tiền và lưu chiết khấu thành số tiền; schema hiện không lưu tỷ lệ phần trăm ban đầu khi mở lại nháp. Giá vốn nội bộ không nằm trong DTO mua hàng.
 
 Danh mục dùng store cấu hình duy nhất ở server. API yêu cầu `CatalogRead` để đọc và `CatalogWrite` cho lệnh ghi. `LastPurchasePrice` là giá nhập gần nhất theo BR-04, chỉ trả cho người có `CostRead`. Giá vốn đến từ nghiệp vụ sổ kho. Server dùng `Vietnamese_100_CI_AS` để tìm mã/tên và kiểm tra trùng mã/barcode giữa các bản ghi, đồng thời dựa vào ràng buộc duy nhất của schema. Danh mục giữ khóa ngoại, cập nhật trạng thái thay xóa và ghi audit cùng transaction. Kho mặc định sử dụng `Stores.DefaultWarehouseId`. Quỹ tiền mặt và chuyển khoản là hai phương thức trong schema hiện hữu.
 
@@ -135,3 +138,82 @@ Nghiệm thu kỹ thuật theo TEST_PLAN.md và ROADMAP G3–G5. Xem TASKS.md đ
 T05 dùng `Microsoft.Extensions.Hosting.WindowsServices` phiên bản 10.0.16 để tích hợp vòng đời SCM trên Windows, phù hợp bản vá .NET của solution. Môi trường `Deployment` nạp cấu hình bảo vệ bằng ACL ngoài thư mục publish, yêu cầu hostname cho phép tường minh và HTTPS cho endpoint Kestrel. Vận hành và rollback theo [hướng dẫn publish và Windows Service](README.md#publish-và-chuẩn-bị-windows-service). [Gói WindowsServices và giấy phép MIT](https://www.nuget.org/packages/Microsoft.Extensions.Hosting.WindowsServices/10.0.16)
 
 T05.2 giữ hai phép kiểm triển khai riêng. Probe loopback chạy bản publish với chứng chỉ tạm và chỉ chấp nhận đích database fixture. Nghiệm thu SCM dùng `SalesManagementApi` trên máy test có firewall Private đang hoạt động, giới hạn chương trình, IP server và địa chỉ PC thử. Kết quả LAN và truy cập SQL cần thu từ PC thứ hai. Các script thao tác service chỉ quản lý tài nguyên test đã định danh. [Hướng dẫn T05.2](README.md#t052--phép-thử-https-và-windows-service-trên-máy-test)
+
+### T08 · Chi tiết triển khai và giới hạn (21/12/2026)
+
+- `GET /api/v1/documents/{id}`, danh sách chỉ lọc loại mua, `POST/PATCH /api/v1/documents` (PATCH có id) và `POST /api/v1/documents/{id}/post` yêu cầu PurchasePost. ID actor lấy từ claim; server kiểm store, supplier, kho, product, unit, số lượng và quyền. DTO không trả CostAmount/CostUnitSnapshot.
+- Draft lưu Payment Purpose=PurchasePayment nếu Paid>0, không ghi ledger. Khi post, PostingTransaction bắt đầu Serializable, lấy khóa ghi chung với opening/import, kiểm hash key và rowversion, revalidate danh mục và tiền, cập nhật stock Q/V, LastPurchasePrice theo sum net/sum lượng cơ sở mỗi hàng (không ghi đè bằng chứng từ có ngày cũ hơn lần mua đã post), tạo AP chỉ bằng Total-Paid, cập nhật quỹ, reserve MH/PC, snapshot, ledger và audit, ghi idempotency result rồi commit. Tiền trả tại post liên kết Payment.SourceDocumentId, không đối trừ AP cũ và không tạo allocation cho phần đã thanh toán ngay; SettleAP độc lập thuộc nhiệm vụ sau.
+- Chiết khấu một chế độ; VND nguyên đồng, phân bổ phần dư lớn nhất theo gross, hòa ưu tiên LineNo. Lưu số tiền; tỷ lệ tương đương UI là tỷ lệ tính lại từ subtotal và số CK, làm tròn 2 chữ số. Quyết định giữ số tiền sau lưu vì schema không lưu % gốc; xác nhận yêu cầu giữ % với chủ dự án nếu cần, không tự thêm cột.
+- Hiện trạng build/publish đạt, WinForms HTTP fixture đạt một phần; SQL và HTTPS loopback chưa có nghiệm thu thực tế mới (xem TEST_PLAN). Không sửa schema baseline.
+
+### T08-VERIFY · chẩn đoán môi trường (21/12/2026)
+
+Giữ thiết kế T08 không đổi. SQL TCP tới `TUAN-VI\MSI` có kết nối nhưng Schannel không lấy được credential (ODBC 0x8009030E); chưa xác minh TLS/login/schema. Bản publish Deployment chỉ chạy loopback khi thử. PFX tạm mặc định nhập khóa thất bại 0x80090010; khi dùng chứng chỉ localhost hiện hữu từ CurrentUser/My không bỏ xác minh, Kestrel khởi động và bind thành công nhưng client curl cùng lỗi Schannel 0x8009030E. Đây là bằng chứng khác với lỗi mã nghiệp vụ; EventLog access denied chỉ là lỗi ghi log kèm theo. Không sửa logging mặc định, trust/TLS, quyền, hoặc cấu hình SQL. Cấu hình `Logging__EventLog__LogLevel__Default=None` chỉ được thử trong tiến trình probe/test. Chưa kiểm chứng từ tiến trình Windows ngoài sandbox; xem hướng dẫn T08-VERIFY trong README.
+
+**Bổ sung bằng chứng Windows trực tiếp (21/12/2026):** SQL TCP/TLS xác minh TRUE/NTLM trên các fixture riêng; Auth 3/3, Purchasing SQL 16/16, full regression 100/100. Lỗi Schannel trước đó chỉ quan sát trong phiên sandbox; không tái diễn ở lượt Windows trực tiếp này. API nghiệp vụ đã đạt theo integration test SQL thật, không đồng nghĩa HTTPS wire publish đã được nghiệm thu. Còn probe publish qua HTTPS loopback/đăng nhập và Desktop thực, cùng assert counter rollback trực tiếp. Không đổi thiết kế transaction hoặc schema.
+
+**Bổ sung HTTPS publish (21/12/2026):** probe trên Windows trực tiếp do chủ dự án thực hiện đạt 4/4: health live/ready với SQL fixture T07, từ chối CA không tin cậy và hostname sai SAN. Dùng trust rõ ràng cho CA tạm trong probe; không bỏ xác minh TLS. Chưa xác minh đăng nhập và luồng mua trên publish, không đồng nhất test TestServer với HTTPS thực.
+
+**Cập nhật 21/12/2026:** regression 100/100 sau thêm assert counter rollback và sửa cô lập fixture/phân trang audit. Bản publish không đổi. Script Desktop mới guard fixture Auth QA có mật khẩu biết trước, chỉ bind HTTPS loopback và chỉ mở Desktop sau health qua trust mặc định; chưa chạy thực. Không sửa transaction logic.
+
+**Cập nhật Desktop publish thực (21/12/2026):** WinForms qua HTTPS localhost:57770 với fixture Auth QA: login, danh sách, tạo/mở nháp, post, tra cứu Posted đều đạt happy path. Server trả số MH-2026-000002, PC-2026-000001, tổng 500.000 đ, trả 200.000 đ, AP 300.000 đ. Đối chiếu UI đầu kỳ sau post thấy stock 20/900.000 đ và quỹ 800.000 đ. Cùng với TRX 100/100 mới, đây là bằng chứng riêng cho đường truyền HTTPS publish và nghiệp vụ SQL; vẫn cần UI lỗi/timeout/CK/DPI thực. Không đổi API hoặc transaction.
+
+**T08-UI-FINAL (21/12/2026):** Không đổi API production/transaction/schema. Desktop DataGridView dùng giá trị unit ID long, options từng sản phẩm/hệ số; preview SL cơ sở, server vẫn xác thực và tính chính thức. Posted render unit snapshot, không danh mục mutable. Guard UI khi create draft response unknown theo phiên; không tự gửi lại, yêu cầu đối chiếu trước khi bắt đầu phiên mới. Post key giữ nguyên theo document ID. AuthSqlFact mới dùng JWT thật qua TestServer và SQL fixture, không thay cho kiểm HTTPS vật lý; endpoint phiếu chi độc lập T11. Kết quả mới: build sạch, UI HTTP fixture 5/5, Desktop publish đạt; chờ regression SQL và nghiệm thu vật lý mới.
+
+
+**Cập nhật 22/12/2026:** regression SQL thật 103/103 đã kiểm XML, Auth 4/4 và Purchase 16/16. JWT thật xác nhận policy PurchasePost cho Admin/Warehouse, chặn Cashier, Warehouse không CashExpensePost, actor phiên xác thực và revoke token; không lộ giá vốn qua DTO. TST-05/10/29 và transaction/idempotency/rollback counter đạt. Không đổi API/schema/ma trận quyền trong T08-UI-FINAL. Endpoint phiếu chi độc lập thuộc T11. Chờ nghiệm thu UI vật lý bản Desktop mới.
+
+
+**T08 FINAL ACCEPTANCE (22/12/2026):** owner xác nhận thao tác vật lý dropdown Chai/Thùng, quy đổi 2 → 20, CK%10 → 450.000, Tab/Shift+Tab/Enter và tooltip đầy đủ. Không thay binding, API, transaction, DB schema, TLS hoặc ma trận quyền. Regression SQL/JWT 103/103 vẫn hiệu lực; ca mới cần đối chiếu thực tế trước/sau trên fixture Auth QA với helper SQL chỉ đọc có guard TLS/identity, số dư, ledger từng nguồn, audit actor, idempotency ResultRef, counter MH/PC và các counter còn lại. Kiểm lookup không gửi lại POST đã thành công. Helper không phải đường nghiệp vụ; không ghi trực tiếp SQL, không truy xuất secret. Ca UI 401/timeout chỉ test tài khoản/process QA cô lập, không hạ TLS/firewall hoặc dừng SQL; vẫn NOT RUN. 5 PNG/JSON và DPI thực pending (README I/TEST_PLAN 13). T08 IN PROGRESS, T07-B BLOCKED tới tích hợp T09; không triển khai T09.
+
+**Đối chiếu nghiệm thu T08 ngày 22/12/2026.** Fixture `SalesManagement_T04_AUTH_20261221203207642` xác nhận ID 16, `MH-2026-000011`, `PC-2026-000002` qua năm snapshot SQL. Ledger, audit, idempotency, bộ đếm và số dư giữ nguyên giữa posted, lookup và recovered. Chủ dự án xác nhận Desktop phục hồi tra cứu qua HTTPS sau timeout. Nháp #15 là ca UI riêng. Kết quả và đường dẫn ở [TEST_PLAN.md](TEST_PLAN.md#14-t08--đối-chiếu-nghiệm-thu-ngày-22122026).
+
+Khi Admin vô hiệu hóa tài khoản QA, API cập nhật SecurityVersion và thu hồi các phiên của đúng tài khoản. Xác thực JWT kiểm tra tài khoản và phiên qua DB ở mỗi request được bảo vệ, nên request tiếp theo dự kiến trả 401 dù access token còn hạn. Desktop thử refresh một lần. Refresh của phiên đã thu hồi dự kiến trả 401, Desktop xóa phiên và mở LoginForm. Chủ dự án xác nhận Desktop quay về LoginForm và phục hồi tra cứu trong ca QA ID 20 ngày 23/12/2026. Hết hạn tự nhiên **NOT RUN**.
+
+**Probe HTTP bổ sung T08.** Script PowerShell xác minh API publish loopback và fixture SQL QA trước thao tác ghi. Probe dùng tài khoản Warehouse riêng, kiểm tra access token còn hạn và đo HTTP sau khi Admin vô hiệu hóa tài khoản. Đối chiếu SQL trước/sau bảo vệ chứng từ, số dư, ledger và bộ đếm. Ca Desktop ngày 23/12 đã đủ ba ảnh gốc. Probe QA ID 22 là bằng chứng lịch sử. Lượt HTTP/SQL QA ID 23 độc lập ghi hai phản hồi 401 cho access token và refresh token còn hạn, Admin tiếp tục hoạt động, 13/13 bảng SQL giữ nguyên số dòng và SHA-256. T08 **DONE**. [Ma trận nghiệm thu](TEST_PLAN.md#17-t08--nghiệm-thu-cuối-ngày-23122026).
+
+### T09 · Backend bán hàng
+
+API mua và bán dùng chung route chứng từ. Danh sách và tạo nháp chọn luồng bán bằng `docType=sale`. Chi tiết, sửa và ghi sổ xác định loại của chứng từ theo cửa hàng rồi kiểm tra `SalePost` hoặc `PurchasePost`. DTO bán chỉ trả chi phí dòng cho phiên có `CostRead`, kể cả khi phát lại kết quả idempotency. Endpoint tồn khả dụng dùng `SalePost` và trả số lượng cơ sở cùng thời điểm đọc.
+
+Backend dùng transaction ghi hiện hành cho nghiệp vụ đầu kỳ, mua và bán. Trong transaction, khóa ghi và rowversion bảo vệ nháp và số dư. Server gộp lượng theo kho và sản phẩm, tính chiết khấu và giá vốn nguyên đồng với phân bổ phần dư theo thứ tự dòng, cập nhật chứng từ, stock/AR/quỹ, ledger, audit, bộ đếm BH/PT và idempotency. Khi lượng tồn về 0, toàn bộ giá trị còn lại đi vào giá vốn. Tiền thu tạo Payment liên kết với hóa đơn, khách lẻ phải trả đủ. Schema và ma trận quyền hiện hành đáp ứng các luồng này.
+
+T07-B đạt tích hợp đầu kỳ–mua–bán qua API JWT và SQL Server thật. Đối chiếu stock, AP, AR và quỹ đạt, gồm từ chối preview đầu kỳ AR/quỹ stale sau bán. [Báo cáo backend](artifacts/test-results/t09-backend-acceptance-20261223.md), [TRX T09](artifacts/test-results/t09-sales-sql-20261223_142027_787_644204be813c4167951907e11c6fdf7f.trx) và [TRX hồi quy](artifacts/test-results/t09-regression-sql-20261223_141650_239.trx).
+
+### T09 · Desktop UI-06
+
+Bán hàng dùng cùng `SalePost` cho menu, xem, lập, sửa và ghi sổ, theo policy của API chứng từ. WinForms tái sử dụng transport xác thực, cơ chế phục hồi phiên và các thành phần định dạng/lookup của T08. `GET /api/v1/documents/sale-customer-debt?partnerId=…` bổ sung truy vấn chỉ đọc để đáp ứng quy tắc hiển thị nợ cũ ở BR-08. API kiểm một khách đang hoạt động trong cửa hàng hiện tại, trả tổng AR và thời điểm đọc. Preview dự kiến cộng khoản chưa thu của hóa đơn vào số nợ đọc được. Posted dùng số tiền chính thức của hóa đơn và hiện nợ lịch sử là chưa có snapshot.
+
+Luồng ghi sổ dùng cùng expected version và idempotency key khi thử lại. Sau mất phản hồi, Desktop khóa lập hóa đơn mới và tra cứu bản ghi trước khi cho phép thử lại. Trạng thái chờ được giữ trong tiến trình qua đăng nhập lại theo máy chủ, cửa hàng và tài khoản. Mã giao dịch tái lập được cho cùng hóa đơn và phiên bản. Backend vẫn kiểm quyền, tồn, tiền, rowversion và giao dịch khi post. [Hướng dẫn nghiệm thu Windows](scripts/T09-DESKTOP-QA.md).
+
+### T10-A · Backend trả hàng
+
+Backend T10-A **DONE** theo [biên bản closeout Windows và SQL](artifacts/test-results/t10-a-closeout-20261226.md).
+
+`/api/v1/documents/returns/{sale|purchase}` phục vụ danh sách trả hàng và tạo nháp. `GET originals` và `GET originals/{id}` tra chứng từ gốc Posted, lượng còn trả theo đơn vị cơ sở và số dư theo khoản gốc. `GET/PATCH {id}` xem và lưu nháp. `POST {id}/post` nhận phiên bản nháp, khóa idempotency và, khi có tiền, tài khoản quỹ cùng số tiền xác nhận. Server đọc lại lượng còn trả, giá trị lịch sử, công nợ và tồn dưới khóa ghi dùng chung. Nếu phân bổ giá trị nháp đã đổi, API trả 409 để lưu lại nháp trước khi ghi sổ.
+
+Ghi sổ tái sử dụng transaction Serializable, khóa dùng chung của các nghiệp vụ ghi, rowversion, ledger, projection, `DocumentCounters` và audit. Tệp SQL baseline hiện hỗ trợ các loại chứng từ trả hàng, liên kết nguồn, phiếu hoàn tiền và movement tương ứng. Kiểu bán trả dùng TBH và phiếu PC khi chi hoàn. Kiểu mua trả dùng TMH và phiếu PT khi nhận hoàn. Transaction cập nhật số dư, ledger, số chứng từ, audit và receipt idempotency cùng nhau. Actor lấy từ JWT. Quyền trả hàng theo loại chứng từ, cộng `CashExpensePost` khi chi hoàn hoặc `CashReceiptPost` khi nhận tiền.
+
+View `vw_SalesProfitMovements` đã lấy âm net và giá vốn của TBH tại ngày trả. Với TMH, net gốc và giá vốn xuất theo bình quân hiện hành được lưu trên từng dòng. DTO có quyền `CostRead` nhận phần chênh lệch riêng `purchaseCostVariance` bằng net trừ giá vốn xuất. TMH không đi vào view doanh thu bán. Giá vốn và chênh lệch được lọc khi trả phản hồi, gồm cả replay. [Quy tắc BR-06/07](BUSINESS_RULES.md#br-06-trả-hàng-bán).
+
+### T10-B · Desktop UI-08
+
+Danh sách trả hàng hỗ trợ `search`, `status`, `fromDate`, `toDate`, `page` và `pageSize`. `POST .../returns/{kind}/preview` nhận cùng dữ liệu với lưu nháp. Endpoint chỉ đọc và tái sử dụng chuẩn bị dòng, phân bổ lịch sử và đọc số dư gốc từ API lưu nháp. Phản hồi tách tổng, số nợ còn trên gốc, phần đối trừ và số tiền phải thu hoặc chi. Máy chủ kiểm lại trong transaction ghi sổ. Giao diện dùng phiên xác thực hiện hành và đưa người dùng về luồng đăng nhập chung khi hết phiên.
+
+Khi người dùng xác nhận ghi sổ, Desktop giữ ID, phiên bản, tài khoản quỹ, số tiền xác nhận và key của yêu cầu. Sau lỗi chưa rõ kết quả, Desktop tra cứu chính ID này. Chỉ cho gửi lại cùng key và payload khi đã đọc được đúng phiên bản nháp. Dữ liệu Posted hiển thị chỉ đọc.
+
+### T11-A · Thu chi và công nợ
+
+`/api/v1/payments` quản lý phiếu độc lập với `purpose` là 1 SettleAR, 2 SettleAP, 3 OtherIncome hoặc 4 OtherExpense. Server suy ra chiều từ mục đích và lưu diễn giải vào `note`, bắt buộc với thu chi khác. Danh sách và chi tiết chỉ truy cập phiếu độc lập trong phạm vi được phép. Sổ quỹ vẫn đọc các bút toán từ phiếu gắn hóa đơn qua liên kết nguồn.
+
+Tạo và sửa nháp lưu `Payment` và lựa chọn phân bổ. Sửa gửi `expectedVersion` Base64 và giữ nguyên mục đích của nháp. Mỗi khoản xuất hiện tối đa một lần, chỉ nhận số nguyên đồng dương và toàn bộ phân bổ phải bằng số tiền. Gợi ý FIFO chỉ đọc khoản còn dư theo chiều, đối tác và ngày có thể ghi, sắp theo ngày phát sinh rồi ID. Người dùng truyền lựa chọn đã xác nhận vào nháp.
+
+Ghi sổ dùng transaction Serializable và khóa ghi chung T07–T10. Server đọc lại quyền thao tác, nháp và phân bổ theo đối tượng, kiểm phiên bản, ngày cuối theo khoản/quỹ và số dư. Transaction cập nhật phiếu, khoản nợ, sổ nợ, quỹ, sổ quỹ, audit và cấp số PT/PC bằng counter hiện có. Receipt idempotency cùng transaction dùng `payment.post`, giữ đúng kết quả khi cùng key, phiếu và phiên bản. Payload khác cùng key trả 409. Phiếu Posted bất biến.
+
+`CashReceiptPost` cho phép Cashier thu khoản AR phát sinh từ bán hàng. Thu chi khác, thanh toán AP và phân bổ nợ đầu kỳ theo phạm vi Admin với quyền thu/chi tương ứng. Báo cáo dùng `DebtReadAll` hoặc `CashReport` và lấy số đầu kỳ, tăng, giảm, cuối kỳ từ ledger trong cùng phạm vi lọc. Các API sổ nhận khoảng ngày inclusive, phân trang, cung cấp ID nguồn để tra cứu. Sổ nợ chi tiết bắt buộc chỉ rõ `direction` là 1 AR hoặc 2 AP. Tổng hợp công nợ trả từng dòng riêng theo đối tác và chiều. Khi lọc sổ quỹ theo mục đích, đối tác hoặc diễn giải, tổng phản ánh các dòng khớp bộ lọc.
+
+### T11-B · Desktop UI-09/10/11
+
+MainForm mở danh sách phiếu và sổ theo quyền của phiên. Sổ phải thu và phải trả gửi chiều cố định tới API. Sổ quỹ lấy tổng từ ledger của toàn bộ phạm vi lọc và ghi rõ phạm vi khi lọc theo mục đích, đối tác hoặc diễn giải. Tra cứu nguồn sử dụng quyền đọc chứng từ tương ứng. Với nguồn đầu kỳ hoặc bút toán đảo chưa có API chi tiết, giao diện hiển thị ID tham chiếu.
+
+Editor gọi API khoản nợ còn dư và chỉ áp dụng FIFO theo thao tác của người dùng. Ghi sổ dùng phiên bản nháp và key đã xác nhận. Khi mất phản hồi, trạng thái trong phiên đăng nhập giữ tham chiếu theo máy chủ, cửa hàng và người dùng để tra cứu trước khi thử lại. Việc tạo nháp có kết quả chưa xác định cần đối chiếu trên danh sách trước khi tạo phiếu mới.

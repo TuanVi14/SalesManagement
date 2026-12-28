@@ -17,6 +17,7 @@ using SalesManagement.Contracts.Imports;
 
 namespace SalesManagement.Tests.Integration.Api;
 
+[Collection("Shared T07/T08 posting SQL fixture")]
 public sealed class OpeningAuthorizationTests
 {
     [OpeningFileSqlFact]

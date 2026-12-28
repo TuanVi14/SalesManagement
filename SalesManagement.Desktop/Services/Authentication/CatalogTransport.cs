@@ -29,7 +29,9 @@ public sealed partial class AuthenticationClient
         var maxResponseBytes = timeoutOverride.HasValue ? 128 * 1024 * 1024 : 16 * 1024 * 1024;
         await response.Content.LoadIntoBufferAsync(maxResponseBytes, timeout.Token);
         if (response.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.UnprocessableEntity
-            or HttpStatusCode.BadRequest)
+            or HttpStatusCode.BadRequest ||
+            (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound &&
+                response.Content.Headers.ContentType?.MediaType == "application/problem+json"))
         {
             throw await CatalogProblemException.ReadAsync(response, timeout.Token);
         }

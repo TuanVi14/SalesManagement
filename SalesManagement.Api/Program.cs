@@ -6,6 +6,10 @@ using SalesManagement.Api.Authentication;
 using SalesManagement.Api.Catalog;
 using SalesManagement.Api.Imports;
 using SalesManagement.Api.Opening;
+using SalesManagement.Api.Payments;
+using SalesManagement.Api.Purchasing;
+using SalesManagement.Api.Returning;
+using SalesManagement.Api.Selling;
 using SalesManagement.Infrastructure;
 using SalesManagement.Infrastructure.Administration;
 
@@ -49,6 +53,12 @@ builder.Services.AddScoped<CatalogService>();
 builder.Services.AddScoped<ImportService>();
 builder.Services.AddScoped<PostingTransaction>();
 builder.Services.AddScoped<OpeningService>();
+builder.Services.AddScoped<PurchasingService>();
+builder.Services.AddScoped<SalesService>();
+builder.Services.AddScoped<ReturnsService>();
+builder.Services.AddScoped<PaymentService>();
+builder.Services.AddScoped<PaymentQueries>();
+builder.Services.AddScoped<PaymentReports>();
 
 var app = builder.Build();
 

@@ -13,6 +13,7 @@ using SalesManagement.Infrastructure.Persistence;
 
 namespace SalesManagement.Tests.Integration.Database;
 
+[Collection("Shared T07/T08 posting SQL fixture")]
 public sealed class OpeningSqlTests
 {
     [OpeningSqlFact]

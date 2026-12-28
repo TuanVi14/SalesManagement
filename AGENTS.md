@@ -34,3 +34,16 @@ Xây dựng phần mềm quản lý bán hàng nội bộ cho cửa hàng nhỏ 
 Một nhiệm vụ hoàn thành khi tính năng chạy, quy tắc nghiệp vụ đúng theo tài liệu, kiểm thử thích hợp đạt, không tạo lỗi nghiêm trọng mới, và có hướng dẫn sử dụng/triển khai nếu cần. Các kiểm thử chỉ chạy được trên Windows/LAN phải ghi rõ trạng thái chưa kiểm chứng cho đến khi chạy thực tế. MVP đưa vào sử dụng sau khi đạt mốc G5 của ROADMAP.md, bao gồm thử nghiệm phục hồi và đối chiếu dữ liệu.
 
 Không đánh dấu tùy chọn V1.1/V1.2/V1.3/V2 vào MVP nếu chưa có thay đổi phạm vi được chủ dự án thống nhất. Tài liệu là yêu cầu thiết kế, không chứng minh phần mềm đã triển khai.
+
+## Checkpoint and Task Continuity
+
+Duy trì `PROGRESS.md` làm hồ sơ tiến độ của nhiệm vụ hiện tại. Cập nhật liên tục sau mỗi mốc triển khai, trước thao tác quan trọng và sau mỗi lượt kiểm thử, không đợi đến cuối nhiệm vụ. Hồ sơ ghi rõ:
+
+- Trạng thái và công việc đã hoàn thành, đang thực hiện hoặc chưa thực hiện.
+- Danh sách file đã thay đổi.
+- Quyết định kỹ thuật.
+- Kết quả kiểm thử, checkpoint, artifacts và đường dẫn bằng chứng.
+- Lỗi và blocker chưa xử lý.
+- Bước tiếp theo và lệnh cần chạy.
+
+Khi bắt đầu hoặc khôi phục phiên làm việc, đọc `PROGRESS.md` và đối chiếu với workspace thực tế. Tiếp tục từ điểm dừng, bảo toàn thay đổi hợp lệ, checkpoint và artifacts. Tránh đọc, phân tích, triển khai và kiểm thử trùng lặp đối với phần đã hoàn thành và được kiểm chứng, trừ khi có thay đổi hoặc bằng chứng cho thấy cần kiểm tra lại. Không đánh dấu DONE khi chưa đủ tiêu chí nghiệm thu và không tự ý mở rộng phạm vi nhiệm vụ.

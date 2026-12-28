@@ -107,7 +107,7 @@ Các dòng dưới là 48 mục menu nhận diện (9+9+10+12+8), có thể hợ
 | NFR-02 | Hiệu suất trên LAN | p95 tìm hàng <= 1s, lưu giao dịch 5 dòng <= 2s, báo cáo tháng <= 5s với tải thử README sau warmup; đo trên cấu hình được ghi rõ |
 | NFR-03 | An toàn truy cập | HTTPS tin cậy nội bộ, authorization server, tài khoản DB giới hạn, không lộ secrets; TST-15–16 |
 | NFR-04 | Phục hồi | Backup mỗi ngày, mục tiêu RPO <= 24h, RTO <= 4h trong kịch bản đã thử; kiểm thử restore/đối chiếu |
-| NFR-05 | Dễ dùng | Tiếng Việt, thao tác keyboard, responsive bố cục WinForms theo DPI, giao dịch 5 mặt hàng <=60s đối với người được hướng dẫn, có lỗi dễ hiểu |
+| NFR-05 | Dễ dùng | Tiếng Việt, thao tác keyboard, cửa sổ WinForms thay đổi kích thước và bố cục thích ứng vùng làm việc khả dụng, DPI Windows; 1366×768 là môi trường tham chiếu tương thích, giao dịch 5 mặt hàng <=60s đối với người được hướng dẫn, có lỗi dễ hiểu |
 | NFR-06 | Khả năng triển khai | Server tự khởi động dịch vụ, client cấu hình URL, hoạt động mất Internet; mất LAN báo trạng thái, lưu nháp không ghi sổ |
 | NFR-07 | Bảo trì | Migration versioned, log có correlation ID, API hợp đồng versioned; test tự động, hướng dẫn cập nhật/rollback |
 | NFR-08 | Bảo mật dữ liệu | Hạn chế truy cập backup, PII, log và bản in; chỉ lưu thông tin cần thiết; dùng dữ liệu tổng hợp giả lập trong test |

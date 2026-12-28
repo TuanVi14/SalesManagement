@@ -1,4 +1,5 @@
 using SalesManagement.Contracts.Authentication;
+using SalesManagement.Desktop.Forms.Payments;
 
 namespace SalesManagement.Desktop.Forms.Dashboard;
 
@@ -25,7 +26,10 @@ public static class NavigationCatalog
     public static IReadOnlyList<NavigationModule> GetVisible(SessionProfileResponse profile)
     {
         var granted = profile.PermissionCodes.ToHashSet(StringComparer.Ordinal);
-        return Modules.Where(module => module.Permissions.Length == 0 || module.Permissions.Any(granted.Contains))
+        var showCash = granted.Contains("CashReport") || PaymentUi.AllowedPurposes(profile.RoleCodes.Contains("Admin"),
+            granted.Contains("CashReceiptPost"), granted.Contains("CashExpensePost")).Length > 0;
+        return Modules.Where(module => module.Key == "Cash" ? showCash
+                : module.Permissions.Length == 0 || module.Permissions.Any(granted.Contains))
             .ToArray();
     }
 }

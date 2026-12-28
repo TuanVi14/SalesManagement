@@ -14,6 +14,8 @@ using Microsoft.Extensions.Logging.EventLog;
 using SalesManagement.Contracts.Administration;
 using SalesManagement.Contracts.Authentication;
 using SalesManagement.Contracts.Common;
+using SalesManagement.Contracts.Catalog;
+using SalesManagement.Contracts.Purchasing;
 using SalesManagement.Infrastructure.Administration;
 using SalesManagement.Infrastructure.Persistence;
 
@@ -83,6 +85,116 @@ public sealed class AuthAdministrationTests
         await CheckUserLifecycleAsync(client, admin, adminPassword, clock);
     }
 
+    [AuthSqlFact]
+    public async Task PurchaseUsesRealJwtPermissionsActorAndRevocation()
+    {
+        var connection = new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(AuthSqlFactAttribute.ConnectionVariable))
+        {
+            Encrypt = SqlConnectionEncryptOption.Mandatory, TrustServerCertificate = false, PersistSecurityInfo = false
+        };
+        Assert.StartsWith("SalesManagement_T04_", connection.InitialCatalog, StringComparison.Ordinal);
+        Assert.Empty(connection.AttachDBFilename);
+        var password = Environment.GetEnvironmentVariable(AuthSqlFactAttribute.PasswordVariable)!;
+        using var factory = new AuthFactory(connection.ConnectionString, TimeProvider.System);
+        var adminId = await BootstrapFixtureAsync(factory, connection.InitialCatalog, password);
+        using var client = CreateClient(factory, "https");
+        var admin = await LoginAsync(client, AdminUsername, password);
+        var marker = "QA08-JWT-" + Guid.NewGuid().ToString("N")[..12];
+        async Task<T> CreateAsync<T>(string path, object body) where T : class
+        {
+            using var reply = await SendAsync(client, HttpMethod.Post, "/api/v1/" + path, body, admin.AccessToken);
+            Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+            return await ReadAsync<T>(reply);
+        }
+        async Task<(UserResponse User, SessionResponse Session)> EmployeeAsync(string role)
+        {
+            var initial = CreateFixturePassword();
+            var changed = CreateFixturePassword();
+            var user = await CreateAsync<UserResponse>("users", new CreateUserRequest
+            {
+                Username = marker + "-" + role, DisplayName = "QA T08 " + role,
+                RoleCode = role, InitialPassword = initial
+            });
+            var session = await LoginAsync(client, user.Username, initial);
+            using var change = await SendAsync(client, HttpMethod.Post, Auth + "change-password",
+                new ChangePasswordRequest(initial, changed), session.AccessToken);
+            Assert.Equal(HttpStatusCode.NoContent, change.StatusCode);
+            return (user, await LoginAsync(client, user.Username, changed));
+        }
+        var warehouse = await CreateAsync<CatalogItem>("warehouses", new CatalogItemRequest(marker, "Kho QA JWT"));
+        var unit = await CreateAsync<CatalogItem>("units", new CatalogItemRequest(marker, "Chai QA JWT"));
+        var carton = await CreateAsync<CatalogItem>("units", new CatalogItemRequest(marker + "-T", "Thùng QA JWT"));
+        var supplier = await CreateAsync<PartnerResponse>("partners", new PartnerRequest(marker, "Nhà cung cấp QA JWT",
+            null, null, null, null, null, false, true, true));
+        var product = await CreateAsync<ProductResponse>("products", new ProductRequest(marker, "Hàng QA JWT", null,
+            null, unit.Id, 60_000, null, 0, true, null, [new(unit.Id, 1, null), new(carton.Id, 10, null)]));
+        var worker = await EmployeeAsync("Warehouse");
+        var cashier = await EmployeeAsync("Cashier");
+        const string documents = "/api/v1/documents";
+        var input = new PurchaseDraftRequest(supplier.Id,
+            DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime),
+            null, marker, null, 10, 0, null, [new(product.Id, warehouse.Id, unit.Id, 10, 50_000)]);
+        using var profileReply = await SendAsync(client, HttpMethod.Get, Auth + "me", token: worker.Session.AccessToken);
+        var profile = await ReadAsync<SessionProfileResponse>(profileReply);
+        Assert.Contains("PurchasePost", profile.PermissionCodes);
+        Assert.DoesNotContain("CashExpensePost", profile.PermissionCodes);
+        using var forbidden = await SendAsync(client, HttpMethod.Post, documents, input, cashier.Session.AccessToken);
+        Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
+        async Task<PurchaseDocumentResponse> DraftAsync(SessionResponse session, PurchaseDraftRequest? purchase = null)
+        {
+            using var reply = await SendAsync(client, HttpMethod.Post, documents, purchase ?? input, session.AccessToken);
+            Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+            return await ReadAsync<PurchaseDocumentResponse>(reply);
+        }
+        async Task<HttpResponseMessage> PostAsync(PurchaseDocumentResponse draft, SessionResponse session)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{documents}/{draft.Id}/post");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", session.AccessToken);
+            request.Headers.Add("Idempotency-Key", Guid.NewGuid().ToString("D"));
+            request.Content = JsonContent.Create(new PostPurchaseRequest(draft.RowVersion));
+            return await client.SendAsync(request);
+        }
+        var adminDraft = await DraftAsync(admin);
+        using var adminPost = await PostAsync(adminDraft, admin);
+        Assert.Equal(HttpStatusCode.OK, adminPost.StatusCode);
+        var workerDraft = await DraftAsync(worker.Session, input with
+        {
+            Lines = [new(product.Id, warehouse.Id, carton.Id, 2, 250_000)]
+        });
+        Assert.Equal(20m, Assert.Single(workerDraft.Lines).QuantityBase);
+        using var cashierPost = await PostAsync(workerDraft, cashier.Session);
+        Assert.Equal(HttpStatusCode.Forbidden, cashierPost.StatusCode);
+        using var workerPost = await PostAsync(workerDraft, worker.Session);
+        Assert.Equal(HttpStatusCode.OK, workerPost.StatusCode);
+        var workerPosted = await ReadAsync<PurchaseDocumentResponse>(workerPost);
+        Assert.Equal(450_000m, workerPosted.Total);
+        Assert.Equal(20m, Assert.Single(workerPosted.Lines).QuantityBase);
+        Assert.Equal(10m, Assert.Single(workerPosted.Lines).FactorToBase);
+        using var detail = await SendAsync(client, HttpMethod.Get, $"{documents}/{workerDraft.Id}", token: worker.Session.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, detail.StatusCode);
+        var json = await detail.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("costAmount", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("costUnitSnapshot", json, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("costOfGoodsSold", json, StringComparison.OrdinalIgnoreCase);
+        var revokedDraft = await DraftAsync(worker.Session);
+        using var revoke = await SendAsync(client, HttpMethod.Post, Auth + "logout", token: worker.Session.AccessToken);
+        Assert.Equal(HttpStatusCode.NoContent, revoke.StatusCode);
+        using var revoked = await PostAsync(revokedDraft, worker.Session);
+        Assert.Equal(HttpStatusCode.Unauthorized, revoked.StatusCode);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var stock = await db.StockBalances.AsNoTracking().SingleAsync(x => x.ProductId == product.Id && x.WarehouseId == warehouse.Id);
+        Assert.Equal(30m, stock.QuantityBase);
+        Assert.Equal(900_000m, stock.ValueVnd);
+        var ids = new[] { adminDraft.Id, workerDraft.Id, revokedDraft.Id };
+        var audit = await db.AuditLogs.AsNoTracking().Where(x => x.Action == "PurchasePosted" && ids.Contains(x.EntityId!.Value))
+            .Select(x => new { x.EntityId, x.UserId }).ToListAsync();
+        Assert.Equal(2, audit.Count);
+        Assert.Contains(audit, x => x.EntityId == adminDraft.Id && x.UserId == adminId);
+        Assert.Contains(audit, x => x.EntityId == workerDraft.Id && x.UserId == worker.User.Id);
+        Assert.DoesNotContain(audit, x => x.EntityId == revokedDraft.Id);
+    }
+
     private static async Task<long> BootstrapFixtureAsync(AuthFactory factory, string databaseName, string password)
     {
         await using var scope = factory.Services.CreateAsyncScope();
@@ -147,18 +259,44 @@ public sealed class AuthAdministrationTests
                 userId = adminId + 100_000
             }, admin.AccessToken);
         Assert.Equal(HttpStatusCode.OK, updated.StatusCode);
-        Assert.Equal(marker, (await ReadAsync<StoreSettingsResponse>(updated)).Name);
+        try
+        {
+            Assert.Equal(marker, (await ReadAsync<StoreSettingsResponse>(updated)).Name);
 
-        using var auditResponse = await SendAsync(client, HttpMethod.Get, Audit, token: admin.AccessToken);
-        Assert.Equal(HttpStatusCode.OK, auditResponse.StatusCode);
-        var audit = await ReadAsync<PagedResult<AuditLogResponse>>(auditResponse);
-        Assert.Contains(audit.Items, entry => entry.UserId == adminId && entry.Action == "StoreSettingsUpdated"
-            && entry.EntityId == original.Id && entry.Reason == marker && entry.CorrelationId != Guid.Empty);
-        using var restored = await SendAsync(client, HttpMethod.Patch, Settings,
-            new UpdateStoreSettingsRequest(original.Name, original.Address ?? "", original.Phone ?? "",
-                "T04 restore synthetic settings"), admin.AccessToken);
-        Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
-        Assert.Equal(original, await ReadAsync<StoreSettingsResponse>(restored));
+            // Earlier runs deliberately advance TestClock. Their audit entries may sort
+            // ahead of this run's entry, so the first page alone is not sufficient.
+            const int pageSize = 50;
+            var matchingEntries = new List<AuditLogResponse>();
+            long? totalCount = null;
+            for (var page = 1; ; page++)
+            {
+                using var auditResponse = await SendAsync(client, HttpMethod.Get,
+                    $"{Audit}?page={page}&pageSize={pageSize}", token: admin.AccessToken);
+                Assert.Equal(HttpStatusCode.OK, auditResponse.StatusCode);
+                var audit = await ReadAsync<PagedResult<AuditLogResponse>>(auditResponse);
+                Assert.Equal(page, audit.Page);
+                Assert.Equal(pageSize, audit.PageSize);
+                totalCount ??= audit.TotalCount;
+                Assert.Equal(totalCount.Value, audit.TotalCount);
+                Assert.Equal(Math.Min(pageSize, Math.Max(0L, totalCount.Value - (page - 1L) * pageSize)),
+                    (long)audit.Items.Count);
+                matchingEntries.AddRange(audit.Items.Where(entry => entry.Action == "StoreSettingsUpdated"
+                    && entry.EntityId == original.Id && entry.Reason == marker));
+                if (page * (long)pageSize >= totalCount.Value)
+                    break;
+            }
+            var entry = Assert.Single(matchingEntries);
+            Assert.Equal(adminId, entry.UserId);
+            Assert.NotEqual(Guid.Empty, entry.CorrelationId);
+        }
+        finally
+        {
+            using var restored = await SendAsync(client, HttpMethod.Patch, Settings,
+                new UpdateStoreSettingsRequest(original.Name, original.Address ?? "", original.Phone ?? "",
+                    "T04 restore synthetic settings"), admin.AccessToken);
+            Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+            Assert.Equal(original, await ReadAsync<StoreSettingsResponse>(restored));
+        }
     }
 
     private static async Task CheckUserLifecycleAsync(

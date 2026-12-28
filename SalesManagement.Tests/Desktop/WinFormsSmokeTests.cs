@@ -254,6 +254,7 @@ public sealed partial class WinFormsSmokeTests(ITestOutputHelper output)
                         ? throw new HttpRequestException(HttpRequestError.ConnectionError)
                         : new HttpResponseMessage(HttpStatusCode.OK),
                     "/api/v1/auth/logout" => new HttpResponseMessage(HttpStatusCode.NoContent),
+                    "/api/v1/documents" => Json(new { items = Array.Empty<object>(), page = 1, pageSize = 50, totalCount = 0 }),
                     var path => throw new InvalidOperationException("Unexpected fixture request " + path)
                 };
             }

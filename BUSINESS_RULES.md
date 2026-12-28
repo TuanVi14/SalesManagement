@@ -43,7 +43,9 @@ SM-BR | v0.1.0 | 17/12/2026 | Mặc định đề xuất, cần đối chiếu v
 ## BR-06. Trả hàng bán
 
 - Chọn gốc còn hiệu lực và dòng bán; tổng lượng đã trả (sau reversal) + lượng mới <= lượng gốc. Đơn vị quy đổi theo snapshot; giá trị trả theo net gốc trên SL cơ sở, phân bổ phần dư để tổng trả hết dòng bằng net gốc. Giá vốn nhập lại theo CostAmount gốc phân bổ tương tự; không dùng giá hiện hành. Lượng nhập kho đủ điều kiện bán; hàng hỏng xử lý điều chỉnh riêng.
+- Chủ dự án xác nhận làm tròn từng lần theo BR-01. Trước lần trả hết, lấy tỷ lệ lượng cơ sở trên dòng gốc, làm tròn và giới hạn bằng số tiền còn lại của dòng. Lần trả hết lấy toàn bộ phần còn lại. Áp dụng cho net, phần chiết khấu đã phân bổ và giá vốn bán lịch sử. Ví dụ net 100 đ, trả từng đơn vị trong ba đơn vị thì nhận 33 đ, 33 đ và 34 đ.
 - Giảm AR của gốc tối đa khoản còn nợ; phần dư hoàn tiền theo phương thức và quyền (nếu đủ quỹ), không tạo khoản nợ âm. Nếu refund không thể ngay, giữ nháp và báo admin; khoản có dư trả sau là ngoài MVP. Hoàn tiền qua Payment + CashMovement trong cùng transaction.
+- Ghi sổ trả bán cần `SaleReturnPost`. Nếu phát sinh chi hoàn tiền, cần thêm `CashExpensePost` và người ghi sổ xác nhận số tiền thực chi.
 - Ví dụ bán 240.000, còn AR 60.000, trả hàng 120.000 => giảm AR 60.000, hoàn tiền 60.000; nhập lại giá vốn gốc tương ứng.
 - Giá trị giảm doanh thu và hoàn giá vốn ghi ngày trả; tổng báo cáo không sửa doanh thu gốc ngày trước.
 
@@ -51,6 +53,7 @@ SM-BR | v0.1.0 | 17/12/2026 | Mặc định đề xuất, cần đối chiếu v
 
 - Chọn chứng từ/dòng đã mua, tổng trả <= lượng gốc còn được trả; đủ tồn hiện tại. Giá trị đối trừ nhà cung cấp theo net mua gốc, dùng phân bổ phần dư như BR-06. Xuất kho theo bình quân hiện hành (quy tắc BR-05). Chênh lệch giá trị đối trừ và cost xuất ghi riêng thành chênh lệch trả hàng mua trong báo cáo quản trị; không gọi là doanh thu bán.
 - Giảm AP gốc, dư thì nhận hoàn tiền từ nhà cung cấp theo phương thức; chỉ ghi post khi giao dịch đối trừ/hoàn tiền thật được xác nhận. Không tự tạo AP âm.
+- Ghi sổ trả mua cần `PurchaseReturnPost`. Nếu phát sinh tiền nhận lại, cần thêm `CashReceiptPost` và người ghi sổ xác nhận số tiền thực nhận.
 - Ví dụ trả 2 đơn vị giá mua gốc 50.000, vốn hiện hành 45.000 => giảm AP/thu 100.000, giảm tồn 90.000, chênh lệch +10.000; không tăng doanh thu bán.
 
 ## BR-08. Công nợ

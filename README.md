@@ -1,6 +1,6 @@
 # SalesManagement — Phần mềm quản lý bán hàng
 
-Bộ đặc tả phát triển v0.1.0 | Nền tảng T01–T05 và danh mục T06
+Bộ đặc tả phát triển v0.1.0 | Cập nhật T11-B ngày 28/12/2026
 
 ## Mục tiêu
 
@@ -206,7 +206,7 @@ Bộ kiểm thử SQL T06 dùng `SALESMANAGEMENT_CATALOG_TEST_SQL_CONNECTION` tr
 
 ## T07 · Nhập dữ liệu và số dư đầu kỳ
 
-T07-A đã được kiểm thử, T07-B chờ nghiệm thu tích hợp mua/bán. Danh mục nhập từ CSV UTF-8 hoặc Excel `.xlsx` qua màn hình **Nhập dữ liệu**. Màn hình **Kho hàng → Số dư đầu kỳ** cho phép nhập tay hoặc chọn tệp đầu kỳ, xem trước, ghi sổ và đối chiếu. Nhấn tải mẫu để nhận CSV theo từng loại. Dòng ví dụ trong mẫu là dữ liệu giả, cần thay hoặc xóa trước khi nhập.
+T07-A và T07-B đã DONE. Ca tích hợp đầu kỳ–mua–bán đạt trên API JWT và SQL Server QA. Danh mục nhập từ CSV UTF-8 hoặc Excel `.xlsx` qua màn hình **Nhập dữ liệu**. Màn hình **Kho hàng → Số dư đầu kỳ** cho phép nhập tay hoặc chọn tệp đầu kỳ, xem trước, ghi sổ và đối chiếu. Nhấn tải mẫu để nhận CSV theo từng loại. Dòng ví dụ trong mẫu là dữ liệu giả, cần thay hoặc xóa trước khi nhập.
 
 CSV dùng dấu phẩy ngăn cột, dấu chấm thập phân và không dùng dấu phân cách hàng nghìn. Mã, barcode và điện thoại trong Excel phải là ô văn bản để giữ số 0 ở đầu. Ngày trong tệp đầu kỳ dùng `yyyy-MM-dd`. Hệ số và số lượng có tối đa sáu chữ số thập phân, tiền VND là số nguyên. Tệp chứa công thức, macro hoặc liên kết ngoài bị từ chối. Giới hạn tệp 5 MiB, nội dung XLSX giải nén 25 MiB, tối đa 10.000 dòng danh mục và 1.000 dòng đầu kỳ.
 
@@ -311,7 +311,7 @@ Khi thử restart, đăng nhập Desktop trên máy test, chạy `-Action Stop`,
 2. Trên PC thứ hai, chạy `Resolve-DnsName <DNS API test>`, `Test-NetConnection <DNS API test> -Port 7443` và `Invoke-RestMethod 'https://<DNS API test>:7443/health/ready'`. Đối chiếu IP với server và yêu cầu `TcpTestSucceeded=True`, `Healthy`. Dùng trình xem chứng chỉ để kiểm tên trong SAN và chuỗi CA.
 3. Từ cùng PC, chạy `Test-NetConnection <máy SQL> -Port <cổng TCP SQL thực tế>` cho từng cổng SQL đang nghe, kể cả cổng động của instance test. Yêu cầu `TcpTestSucceeded=False`. Ghi cổng và nguồn probe trong biên bản. Không dùng kết quả trên server thay cho kết quả từ PC client.
 4. Đăng nhập lần lượt Admin, Cashier và Warehouse bằng tài khoản test, kiểm menu, đổi mật khẩu test và đăng xuất. Ngắt đường Internet trong khi giữ mạng nội bộ, xác nhận app còn sử dụng được. Ngắt LAN ở PC client, xác nhận giao diện tiếp tục phản hồi rồi tự cập nhật sau khi nối lại. Dừng/khởi động API test qua SCM và kiểm lặp lại. Dùng fixture phiên hết hạn/thu hồi để kiểm quay về LoginForm theo T04.
-5. Trong Windows Settings → System → Display, chọn 1366×768, chạy lần lượt Scale 100%, 125% và 150%. Mỗi lần mở lại app và kiểm Tab, Shift+Tab, Enter, tên dài, nút đổi mật khẩu/đăng xuất, sidebar, Dashboard và thanh trạng thái. Ghi độ phân giải và DPI cho từng ảnh. Hoàn nguyên display theo thiết lập ban đầu sau khi kiểm. [Đổi độ phân giải và tỷ lệ màn hình Windows](https://support.microsoft.com/en-us/windows/hardware/display-graphics/change-your-screen-resolution-and-layout-in-windows)
+5. Khi kiểm thử tương thích bổ sung trước phát hành, trên môi trường hỗ trợ, trong Windows Settings → System → Display chọn 1366×768, chạy lần lượt Scale 100%, 125% và 150%. Mỗi lần mở lại app và kiểm Tab, Shift+Tab, Enter, tên dài, nút đổi mật khẩu/đăng xuất, sidebar, Dashboard và thanh trạng thái. Ghi độ phân giải và DPI cho từng ảnh. Hoàn nguyên display theo thiết lập ban đầu sau khi kiểm. [Đổi độ phân giải và tỷ lệ màn hình Windows](https://support.microsoft.com/en-us/windows/hardware/display-graphics/change-your-screen-resolution-and-layout-in-windows)
 
 Sau khi thực sự đổi thiết lập Windows, dùng fixture sau để xác minh kích thước màn hình và DPI mà form nhận. Mỗi lần đặt đúng giá trị `100`, `125` hoặc `150`. Chỉ ca ứng với biến môi trường kiểm DPI của màn hình và xuất hai ảnh, các ca còn lại kiểm kích thước logic.
 
@@ -338,3 +338,410 @@ Tài liệu chính thức đã dùng để lựa chọn công nghệ (tra cứu 
 - [Appropriate uses for SQLite](https://www.sqlite.org/whentouse.html)
 
 Chưa kiểm chứng tính tương thích phần cứng, máy in, mạng LAN, chi phí hoặc số liệu cửa hàng. Các tài liệu là baseline thiết kế; cập nhật khi biết thêm dữ kiện và khi triển khai thực nghiệm.
+
+## T08 · Hóa đơn mua (cập nhật 21/12/2026)
+
+Admin/Warehouse mở mục Mua hàng. Chọn thêm mới hoặc mở nháp; chọn nhà cung cấp, kho, tìm hàng bằng mã/tên/barcode (Enter), chọn đơn vị, nhập lượng/giá. Chọn CK theo số tiền hoặc %. Tổng dự kiến hiển thị số tiền CK và tỷ lệ tương đương; sau lưu server tính lại và khi mở nháp, CK là số tiền nguyên đồng cố định. Nếu muốn giữ % khi sửa lượng/giá, chọn lại chế độ % và nhập tỷ lệ. Nhập 0 để mua chịu; nhập tiền và quỹ khi thanh toán đủ/một phần. Lưu nháp trước rồi ghi sổ có xác nhận. Hóa đơn posted chỉ đọc. Khi mất phản hồi, tra cứu lại chính hóa đơn, không tự lập hóa đơn khác; retry giữ key của hóa đơn. In/hủy sẽ thuộc T14/T12.
+
+Kiểm thử SQL cần fixture tổng hợp riêng có tên `SalesManagement_T04_T07_*` hoặc `SalesManagement_T04_T08_*`, schema baseline và admin fixture T04. Không dùng database nghiệp vụ:
+
+```powershell
+$env:SALESMANAGEMENT_PURCHASING_TEST_SQL_CONNECTION = '<SQL fixture riêng; Encrypt=True;TrustServerCertificate=False>'
+dotnet test SalesManagement.Tests -c Release --filter FullyQualifiedName~PurchasingSqlTests --logger 'trx;LogFileName=t08-purchase-sql.trx' --results-directory artifacts/test-results
+# Đặt các biến SQL test T03/T04/T06/T07 theo hướng dẫn trên trước chạy hồi quy toàn solution.
+dotnet test SalesManagement.sln -c Release --logger 'trx;LogFileName=t08-full-final.trx' --results-directory artifacts/test-results
+```
+
+Publish đã tạo framework-dependent win-x64 tại `artifacts/publish/t08/api/`, `artifacts/publish/t08/desktop/`. Chạy theo hướng dẫn HTTPS Deployment hiện có, chỉ trỏ fixture test. Lượt nghiệm thu 21/12/2026 chưa mở được SQL qua TLS và probe HTTPS publish chưa khởi động thành công. Không dùng gói cho dữ liệu nghiệp vụ, không đổi trust hoặc firewall để vượt lỗi. Xem TASKS/TEST_PLAN để biết test nào chưa chạy. Không chuyển T09.
+
+## T08-VERIFY · khôi phục nghiệm thu trên Windows (21/12/2026)
+
+T08 chưa DONE: tiến trình hiện tại đọc được chứng chỉ và kết nối TCP 52246 nhưng SQLCMD và curl Schannel cùng lỗi 0x8009030E; nhập PFX tạm báo Access denied 0x80090010. Kestrel dùng cert localhost hiện hữu đã bind HTTPS loopback, nhưng chưa health/login. Không hạ TLS hoặc đổi chứng chỉ/SQL/firewall/service. Chính sách phiên không cho chạy ngoài sandbox; cần thực hiện các lệnh sau trong **PowerShell 7.4+ mở trực tiếp từ Windows**, không phải terminal của tác vụ hạn chế. Không cần chạy Administrator nếu quyền Windows hiện có đủ. Không tự sửa quyền khi thiếu.
+
+### A. Kiểm tra đọc-only trước
+
+```powershell
+Set-Location 'D:\lap trinh\SalesManagement'
+whoami
+Get-Service -Name 'MSSQL$MSI'
+Resolve-DnsName TUAN-VI
+Test-NetConnection TUAN-VI -Port 52246
+sqlcmd -S 'tcp:TUAN-VI\MSI' -d master -E -N -b -l 5 -Q "SET NOCOUNT ON; SELECT SERVERPROPERTY('ServerName') AS instance_name, net_transport, encrypt_option, auth_scheme FROM sys.dm_exec_connections WHERE session_id=@@SPID;"
+if ($LASTEXITCODE -ne 0) { throw 'SQL TLS not verified; stop here.' }
+$authDb = "SalesManagement_T04_AUTH_$(Get-Date -Format yyyyMMddHHmmssfff)"
+.\scripts\new-t04-auth-fixture.ps1 -Database $authDb
+.\scripts\verify-t08-local.ps1 -AuthDatabase $authDb
+```
+
+Kỳ vọng `TUAN-VI\MSI`, `TCP`, `TRUE`, auth_scheme NTLM hoặc KERBEROS (Windows Authentication). Script kiểm từng database test, 35 bảng/5 view và seed store/admin nơi cần; thông báo `PASS: all requested fixture identities, TCP/TLS and baseline counts.`. Nếu thất bại, dừng và gửi lỗi đã loại bỏ bí mật; không dùng `-C`, không sửa ForceEncryption, không restore đè DB. Script tạo fixture mới chỉ ghi schema/seed baseline vào database mới; script verify ở chế độ mặc định chỉ đọc metadata và seed. Chủ dự án đã xác minh kết nối/precheck bên ngoài sandbox trên các fixture cũ; fixture Auth mới vẫn cần kiểm chứng.
+
+| Nhóm | Biến môi trường chính xác | Fixture dự kiến (tên từ biên bản trước, phải xác minh) |
+|---|---|---|
+| T03 | SALESMANAGEMENT_TEST_SQL_CONNECTION | SalesManagement_T03_20261220_001 (read-only) |
+| T04 | SALESMANAGEMENT_AUTH_TEST_SQL_CONNECTION + SALESMANAGEMENT_AUTH_TEST_ADMIN_PASSWORD | SalesManagement_T04_AUTH_<timestamp> + mật khẩu mới do người vận hành chọn |
+| T06 | SALESMANAGEMENT_CATALOG_TEST_SQL_CONNECTION | SalesManagement_T04_T06_20261221 |
+| T07 | SALESMANAGEMENT_OPENING_TEST_SQL_CONNECTION | SalesManagement_T04_T07_20261221 |
+| T08 | SALESMANAGEMENT_PURCHASING_TEST_SQL_CONNECTION | SalesManagement_T04_T07_20261221 (test guard cho phép) hoặc fixture riêng SalesManagement_T04_T08_* đã xác minh seed |
+
+### B. Nghiệm thu tự động (chỉ sau A PASS)
+
+```powershell
+.\scripts\verify-t08-local.ps1 -AuthDatabase $authDb -RunRegression
+# Nếu riêng Event Log báo Access denied, chọn logging console trong tiến trình test:
+# .\scripts\verify-t08-local.ps1 -AuthDatabase $authDb -RunRegression -ConsoleOnlyLogging
+# Nếu đã có fixture T08 riêng có schema/seed đúng, truyền thêm -PurchaseDatabase '<tên fixture T08>'
+```
+
+Script đọc và xác nhận mật khẩu **fixture T04 mới** qua prompt bảo mật, không dùng mật khẩu nghiệp vụ. Khi Users/Stores còn trống, test Auth tự bootstrap admin theo cơ chế hiện hữu. Restore/build Release, chạy riêng `AuthAdministrationTests` trước, sau đó `PurchasingSqlTests` và full regression chỉ nếu từng giai đoạn PASS. Các TRX có timestamp: `t04-auth-<timestamp>.trx`, `t08-verified-purchase-<timestamp>.trx`, `t08-verified-final-<timestamp>.trx` trong `artifacts/test-results/`. Giữ hai TRX kết quả 16/16 và 99/100 cũ không đổi. Không chấp nhận SKIP, không ép số lượng test cố định. Khi có FAIL, gửi TRX đã kiểm không có secret. Sau PASS cần đối chiếu thêm DocumentCounters trước/sau rollback TST-10 (assert hiện tại chưa bao phủ trực tiếp).
+
+### C. HTTPS publish và UI thực (chỉ sau SQL TLS PASS)
+
+Gói `artifacts/publish/t08/api` và `desktop` có sẵn. Dùng probe T05 đã sao chép giới hạn fixture ở checkpoint T08 (tạo chứng chỉ tạm, kiểm trust, tự dọn trong temp):
+
+```powershell
+& .\artifacts\checkpoints\t08-final-before\probe-published-api.ps1 `
+    -SqlServer 'TUAN-VI\MSI' -FixtureDatabase 'SalesManagement_T04_T07_20261221' `
+    -PublishDirectory (Resolve-Path .\artifacts\publish\t08\api).Path
+```
+
+Kỳ vọng 4 PASS: HTTPS live/ready, từ chối CA không tin cậy, từ chối hostname sai. Probe này không đăng nhập hoặc tạo chứng từ. Để chạy Desktop thật, dùng chứng chỉ localhost tin cậy hiện hữu có SAN localhost và private key được quyền đọc (không cài mới/hạ trust). Mở PowerShell trực tiếp, sau khi xác minh fixture bằng bước A, tạo cấu hình tạm ngoài repo và chạy API ở foreground:
+
+```powershell
+$work = [IO.Directory]::CreateTempSubdirectory('salesmanagement-t08-manual-')
+$config = Join-Path $work.FullName 'api.json'
+$listener = [Net.Sockets.TcpListener]::new([Net.IPAddress]::Loopback, 0)
+$listener.Start(); $port = $listener.LocalEndpoint.Port; $listener.Stop()
+@{
+  AllowedHosts = 'localhost'
+  Kestrel = @{
+    Endpoints = @{ Lan = @{ Url = "https://127.0.0.1:$port" } }
+    Certificates = @{ Default = @{ Subject = 'localhost'; Store = 'My'; Location = 'CurrentUser'; AllowInvalid = $false } }
+  }
+  ConnectionStrings = @{ SalesManagement = 'Server=tcp:TUAN-VI\MSI;Database=SalesManagement_T04_T07_20261221;Integrated Security=True;Encrypt=True;TrustServerCertificate=False;Connect Timeout=5' }
+  Auth = @{ SigningKeyBase64 = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32)) }
+} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $config -Encoding utf8
+Write-Host "Fixture only: https://localhost:$port"
+try {
+  & .\artifacts\publish\t08\api\SalesManagement.Api.exe --environment Deployment --DeploymentConfig $config
+} finally {
+  [IO.File]::Delete($config); $work.Delete()
+}
+```
+
+Mở PowerShell thứ hai tại repo; nhập port đã hiển thị, chạy:
+
+```powershell
+$port = Read-Host 'Port loopback đã hiển thị'
+Invoke-RestMethod "https://localhost:$port/health/live"
+Invoke-RestMethod "https://localhost:$port/health/ready"
+& .\artifacts\publish\t08\desktop\SalesManagement.Desktop.exe
+```
+
+Cả health phải `Healthy` với xác minh TLS mặc định. Nếu không đạt, dừng, Ctrl+C tiến trình API và không thử bỏ TLS. Trong Desktop đặt URL `https://localhost:<port>`, dùng tài khoản thử hợp lệ trong fixture T07, không dùng thông tin nghiệp vụ. Kiểm Admin/Warehouse/Cashier; dùng hàng/nhà cung cấp/kho/quỹ QA riêng, tạo nháp, mở lại, đổi đơn vị, barcode Enter, CK tiền/%, thanh toán, post một lần và tra cứu Posted; kiểm các trường UI-07 và lỗi API theo TEST_PLAN. Ghi bằng chứng 1366×768, DPI thực, ảnh chỉ dữ liệu giả lập vào `artifacts/t08-screenshots/` (tên khác các ảnh fixture giả lập cũ). Ctrl+C API và đóng Desktop sau phép thử. Cần đối chiếu ledger qua test SQL và biên bản thực trước DONE; không chuyển T09.
+
+
+### D. Khôi phục fixture T04 khi không nhớ mật khẩu (21/12/2026)
+
+Lượt Windows trực tiếp đã xác minh TLS/fixture PASS, PurchasingSqlTests 16/16 PASS, regression 99 PASS / 1 FAIL / 0 SKIP. Lỗi duy nhất là Auth đăng nhập HTTP 401 (`AuthAdministrationTests.cs`:80,330); test không reset mật khẩu admin đã tồn tại. UPDATE FailedLoginCount trong log phù hợp với login sai, nhưng trạng thái hiện tại của tài khoản chưa được kiểm do sandbox SQL vẫn lỗi 0x8009030E. Không đọc hash, không thử đoán hoặc reset fixture cũ.
+
+Chạy truy vấn sau từ PowerShell 7.4+ trực tiếp trên Windows, chỉ đọc fixture cũ:
+
+```powershell
+sqlcmd -S 'tcp:TUAN-VI\MSI' -d 'SalesManagement_T04_20261220_001' -E -N -b -l 5 -Q "SET NOCOUNT ON; IF UPPER(CONVERT(nvarchar(128),SERVERPROPERTY('ServerName'))) <> N'TUAN-VI\MSI' OR DB_NAME() <> N'SalesManagement_T04_20261220_001' THROW 51000,'Wrong fixture',1; SELECT UsernameNormalized,IsActive,MustChangePassword,FailedLoginCount,LockoutEndUtc,CASE WHEN LockoutEndUtc > SYSUTCDATETIME() THEN 1 ELSE 0 END AS CurrentlyLocked FROM dbo.Users WHERE UsernameNormalized=N'T04-FIXTURE-ADMIN';"
+```
+
+Sau đó tạo fixture mới theo A/B. Tên bắt buộc `SalesManagement_T04_AUTH_` + 17 chữ số; nếu đã tồn tại thì dừng, chọn timestamp mới. Script bỏ phần tạo/chọn database mặc định của baseline và áp schema vào đúng tên mới, kiểm 35 bảng/5 view/seed 3 roles/21 permissions/31 links/15 units và Users/Stores rỗng; không xóa database cũ hoặc database tạo dở. Không sửa `SalesManagement.sql`. Mật khẩu mới 12–240 ký tự, nhập hai lần trong prompt của `verify-t08-local.ps1`; test Auth dùng quy trình bootstrap và đổi mật khẩu chuẩn, sau đó full regression dùng cùng mật khẩu trong tiến trình. Khi chạy lại cùng fixture, dùng đúng mật khẩu mới đã chọn; nếu không nhớ, tạo một fixture mới, không đụng fixture đã có. Không lưu mật khẩu vào script/log/Git. Phải kiểm tra Auth riêng PASS trước các bước sau. T08 vẫn IN PROGRESS tới khi đầy đủ nghiệp vụ và Desktop HTTPS thực tế được nghiệm thu; T09 TODO.
+
+### E. Kết quả khôi phục fixture và regression (21/12/2026)
+
+Lượt Windows trực tiếp với fixture Auth mới đã **PASS** SQL TCP/TLS (`encrypt_option=TRUE`, NTLM); Auth 3/3, Purchasing SQL 16/16, toàn bộ regression 100/100, không FAIL/SKIP. TRX timestamp `20261221_203434_420` đã được đối chiếu. Không cần tạo lại fixture hoặc nhập mật khẩu cũ để xử lý 401 lịch sử. Giữ fixture mới và mật khẩu do người vận hành chọn an toàn. Tiếp tục mục C để nghiệm thu HTTPS publish và Desktop thực; phần đối chiếu DocumentCounters trong TST-10 còn thiếu assert trực tiếp. T08 chưa DONE; xem TEST_PLAN mục 12.
+
+### F. Probe HTTPS publish đạt (21/12/2026)
+
+Chủ dự án đã thực hiện mục C: cả bốn phép thử HTTPS PASS. Không cần chạy lại probe chỉ để xử lý lỗi startup lịch sử. Sau bổ sung assertion DocumentCounters, chạy lại script `verify-t08-local.ps1 -AuthDatabase SalesManagement_T04_AUTH_20261221203207642 -RunRegression` với mật khẩu fixture mới đã chọn; giữ TRX timestamp mới. Tiếp tục kiểm tra login/mua qua publish HTTPS và Desktop thực theo mục C; probe sức khỏe không thay thế nghiệm thu này.
+
+Lưu ý chạy regression: không mở đồng thời lượt test thứ hai hoặc API Desktop ghi dữ liệu vào fixture T07 đang được test. Ba class SQL/API T07/T08 nay dùng cùng xUnit collection để tránh counter SD thay đổi do test khác trong khi đối chiếu counter rollback; các kiểm thử cạnh tranh bên trong từng ca vẫn chạy song song. Sau thay đổi, chạy lại lệnh mục F, lưu TRX mới (lượt `20261221_205308_187` có 99 PASS/1 FAIL/0 SKIP, không bị ghi đè).
+
+Nếu fixture Auth dùng nhiều lần, audit có thể vượt trang đầu vì test clock mô phỏng hết hạn session. Lỗi assertion audit `t04-auth-20261221_210113_673.trx` đã được xử lý trong test (phân trang đầy đủ và khôi phục settings trong finally); không cần xóa audit hoặc tạo lại fixture. Chạy lại lệnh mục F với mật khẩu hiện có; cần kết quả SQL thực mới để xác nhận.
+
+### G. Nghiệm thu Desktop trên API publish HTTPS thật (21/12/2026)
+
+Regression timestamp `20261221_210418_394` đạt Auth 3/3, Purchase 16/16 và full 100/100 (0 FAIL/SKIP), bao gồm counter rollback mới. Sau khi hoàn tất regression, chạy PowerShell 7.4+ trực tiếp trên Windows:
+
+```powershell
+Set-Location 'D:\lap trinh\SalesManagement'
+.\scripts\start-t08-desktop-local.ps1 -Database SalesManagement_T04_AUTH_20261221203207642
+```
+
+Script chỉ chấp nhận tên fixture Auth riêng, xác minh SQL instance/database/TCP/TLS/schema/admin; sử dụng cert localhost hiện hữu, không tắt TLS, chỉ bind 127.0.0.1. Sau khi health live/ready đạt với trust mặc định thì chạy Desktop thật và điền URL; đăng nhập `t04-fixture-admin` bằng mật khẩu fixture mới đã đặt. Không nhập thông tin nghiệp vụ, không chạy regression cùng lúc. Đóng Desktop để script dừng API. Nếu script lỗi precheck/HTTPS, dừng và gửi lỗi, không cài cert hoặc bỏ xác minh TLS. Parse/guard tên DB đã kiểm, chưa có bằng chứng chạy thực script.
+
+Tạo mã QA mới (không tái sử dụng hàng/quỹ đã ghi trước đó): 1 hàng cơ sở chai, barcode giả, thêm thùng quy đổi 10 chai; 1 nhà cung cấp; 1 kho; 1 quỹ tiền mặt. Qua Kho hàng → Số dư đầu kỳ, chọn ngày đầu kỳ không sau ngày mua, ghi tồn 10 chai/400.000, AP 500.000, quỹ 1.000.000. Mua hàng → Lập hóa đơn: thử tìm bằng barcode Enter, Tab/Enter, đổi đơn vị, CK %/tiền, lưu/mở nháp. Trước post đặt 10 chai × 50.000, CK 0, thanh toán 200.000 từ quỹ mới. Kỳ vọng tổng 500.000, còn phải trả 300.000. Xác nhận post, mở lại từ danh sách, không sửa được. Lưu ảnh thực (không có mật khẩu/token) ở `artifacts/t08-screenshots/` với tên mới `t08-real-*`. Kiểm tiếp quyền/lỗi/timeout theo TEST_PLAN/UI_SPEC; không coi happy path là toàn bộ nghiệm thu UI.
+
+**Kết quả chạy mục G thực tế (21/12/2026):** WinForms publish đăng nhập trên fixture Auth QA và HTTPS localhost:57770, thực hiện thành công nháp #2, post `MH-2026-000002` / `PC-2026-000001`, tra cứu Posted, đối chiếu tồn 20 chai/900.000 đ và quỹ 800.000 đ từ lô `SD-2026-000001`. Không chạy lại post chứng từ này hoặc tái tạo đầu kỳ cùng mã QA08-2121. Còn xác minh bàn phím vật lý/CK và các tình huống lỗi, timeout, DPI, lưu ảnh thực; nếu cần giao dịch mới dùng mã QA mới và fixture riêng theo guard. Xem TEST_PLAN. Không triển khai T09.
+
+### H. T08-UI-FINAL — kiểm lại bản Desktop mới
+
+Đóng Desktop QA hoàn toàn trước regression (không chạy song song). Từ PowerShell 7.4+ trực tiếp Windows:
+
+```powershell
+Set-Location 'D:\lap trinh\SalesManagement'
+.\scripts\verify-t08-local.ps1 -AuthDatabase SalesManagement_T04_AUTH_20261221203207642 -RunRegression
+# Chỉ khi Auth, Purchasing và full regression mới đều PASS:
+.\scripts\start-t08-desktop-local.ps1 -Database SalesManagement_T04_AUTH_20261221203207642
+```
+
+Không dùng lại mã QA08-2121 để mở đầu kỳ hay post lại MH-2026-000002. Có thể dùng danh mục QA đó lập nháp mới **không ghi sổ** để thử đơn vị/CK; nếu cần ghi chứng từ mới, dùng đối tượng QA mới và đủ quỹ. Dùng 2 thùng hệ số 10 × 250.000; CK10%, paid 200.000, total 450.000, AP 250.000. Đổi Chai/Thùng bằng dropdown, Tab/Shift+Tab/Enter; lưu/mở lại thấy mode số tiền 50.000. Có cột SL cơ sở và tooltip tên/hệ số, thay hàng trên dòng có xác nhận. Khi chưa rõ kết quả tạo nháp không lập lại; tra danh sách và xác nhận trước khi đăng nhập lại.
+
+Trong ca tương thích bổ sung trước phát hành, đặt độ phân giải **thực** 1366×768 và Scale 100% nếu môi trường cho phép; không suy ra DPI qua kích thước form. Từ cửa sổ PowerShell khác, gọi từng stage khi UI hiển thị đúng nội dung, chuyển focus sang cửa sổ Desktop trong 5 giây (không chụp login/mật khẩu/token hoặc dữ liệu thật):
+
+```powershell
+.\scripts\save-t08-desktop-evidence.ps1 -Stage list
+.\scripts\save-t08-desktop-evidence.ps1 -Stage unit-conversion
+.\scripts\save-t08-desktop-evidence.ps1 -Stage discount
+.\scripts\save-t08-desktop-evidence.ps1 -Stage draft
+.\scripts\save-t08-desktop-evidence.ps1 -Stage posted
+```
+
+Script chỉ chụp cửa sổ foreground thuộc đúng executable publish, ghi PNG vật lý + JSON screenBounds/workingArea/deviceDpi, từ chối ghi đè; đọc lại ảnh để xác minh đúng stage. Nếu DPI 125%/150% không khả dụng thì ghi pending T05-B/T16. Script mới chưa chạy capture; ảnh cũ HTTP fixture không thay bằng chứng này.
+
+
+**Cập nhật 22/12/2026:** Regression Windows đã PASS trên fixture Auth mới: Auth 4/4, Purchase 16/16, toàn bộ 103/103, không lỗi/skip; TRX timestamp `20261222_115006_337`. Không cần chạy lại regression chỉ để mở Desktop nếu không có thay đổi nguồn. Tiếp tục lệnh start ở mục H và lưu bằng chứng màn hình; không post lại hóa đơn cũ. T08 chưa đóng vì cần nghiệm thu UI thực bản publish mới.
+
+
+### I. T08 — FINAL ACCEPTANCE (22/12/2026)
+
+**Kết quả chủ dự án xác nhận vật lý trên Desktop publish (không phải automation):** đổi Thùng → Chai không lỗi, đổi lại Thùng 2 = 20 chai, chọn CK % nhập 10 → tổng 450.000 đ, Tab/Shift+Tab/Enter hoạt động, tooltip tên hàng đầy đủ. Kết quả này giải quyết các mục thao tác chung còn mở ở H; chưa xác nhận riêng barcode + Enter. Giữ binding/CK/bàn phím và API hiện hữu. Regression 103/103 ngày 22/12 (`20261222_115006_337`) vẫn là bằng chứng hiện hành; không chạy lại chỉ vì bổ sung tài liệu/script nghiệm thu, không chạy song song khi Desktop ghi fixture.
+
+**Ca giao dịch mới — không sử dụng #15 hoặc mã QA08-2121.** Chỉ thực hiện trên fixture Auth QA `SalesManagement_T04_AUTH_20261221203207642` sau khi script start mục G xác nhận SQL TCP/TLS, schema/admin và HTTPS live/ready; đóng các test ghi khác. Trong PowerShell 7.4+ trực tiếp Windows, giữ cửa sổ thứ hai cho các lệnh đối chiếu:
+
+```powershell
+Set-Location 'D:\lap trinh\SalesManagement'
+$db = 'SalesManagement_T04_AUTH_20261221203207642'
+$qa = 'QA08-FINAL-' + (Get-Date -Format yyyyMMddHHmmss)
+$qa
+```
+
+1. Với ca tương thích bổ sung trước phát hành, cài màn hình Windows Settings → System → Display: Display resolution 1366 × 768, Scale 100% (chỉ khi màn hình hỗ trợ; không đổi driver/security). Giữ nguyên DPI trong suốt phép thử. Nếu không hỗ trợ, ghi NOT RUN, không ép màn hình. 125%/150% tiếp tục T05-B/T16 nếu chưa có môi trường.
+2. Tạo **bốn đối tượng mới riêng biệt ở bốn danh mục** cùng mã `$qa` (mã trong từng danh mục): hàng tên `Hàng nghiệm thu QA T08 tên tiếng Việt dài`, cơ sở Chai, barcode giả **duy nhất** tự chọn và ghi lại (ví dụ chuỗi số sinh theo timestamp, không mã hàng thật), đơn vị Thùng hệ số 10; NCC `NCC nghiệm thu QA T08` chỉ nhà cung cấp; kho `Kho nghiệm thu QA T08`; quỹ `Quỹ nghiệm thu QA T08` phương thức Tiền mặt. Không đổi kho mặc định hoặc đối tượng QA cũ. Qua Kho hàng → Số dư đầu kỳ, tạo/ghi lô QA mới cho đúng bốn đối tượng ngày hôm nay: tồn 10 chai/400.000, AP 500.000, quỹ 1.000.000. Đối chiếu lô trước khi tiếp tục.
+3. Chạy phép đối chiếu **chỉ đọc** sau mở đầu kỳ, trước khi tạo hóa đơn (không dùng chung `$qa` với lượt khác):
+
+```powershell
+.\scripts\verify-t08-qa-transaction.ps1 -Database $db -CaseCode $qa -Stage before
+```
+
+4. Mua hàng → chụp `list`. Lập hóa đơn mới, chọn đúng NCC/kho QA; gõ barcode đã tạo, nhấn Enter, xác minh đúng hàng (nếu kết quả được chọn thì Enter thêm dòng theo UI). Chọn Thùng, SL 2, giá 250.000 đ/thùng. Chụp `unit-conversion` có SL cơ sở 20; chọn CK tỷ lệ 10%, thanh toán 200.000, chọn đúng quỹ QA, nhập ghi chú **chính xác `$qa`**. Chụp `discount` có gross 500.000, CK50.000/tổng450.000/AP250.000. Lưu nháp, đóng/mở lại từ danh sách, chụp `draft` (mode số tiền50.000, totals Server). Không bấm Ghi sổ nếu lệnh sau không PASS:
+
+```powershell
+.\scripts\verify-t08-qa-transaction.ps1 -Database $db -CaseCode $qa -Stage draft
+```
+
+5. Ghi sổ **một lần** hóa đơn QA mới, xác nhận, xem số MH/PC, chụp `posted`. Kiểm các trường/nút Lưu nháp/Ghi sổ bị khóa. Nếu mất phản hồi, tra chính ID nháp trước, không gửi post lại nếu đã Posted; không tạo nháp thay thế. Chạy lệnh `posted`, sau đó mở lại chứng từ từ danh sách và Tra cứu hóa đơn rồi chạy `lookup`:
+
+```powershell
+.\scripts\verify-t08-qa-transaction.ps1 -Database $db -CaseCode $qa -Stage posted
+# Mở lại và tra cứu (KHÔNG ghi sổ lại):
+.\scripts\verify-t08-qa-transaction.ps1 -Database $db -CaseCode $qa -Stage lookup
+```
+
+Kỳ vọng: stock 10 → 30 chai, 400.000 → 850.000 đ (bình quân 28.333,333333 đ/chai, LastPurchasePrice 22.500); AP 500.000 → 750.000; cash 1.000.000 → 800.000. Nháp không sinh ledger/counter/audit post/idempotency. Posted có đúng một stock movement +20/+450.000, debt item/movement +250.000, cash movement -200.000 từ payment liên kết, không allocation vào AP cũ; actor audit, một idempotency result, MH/PC tăng đúng một, mọi counter khác không đổi, lookup không tăng thêm. Script tạo 4 file JSON bất biến theo mã ca/stage trong `artifacts/test-results`; dừng khi FAIL, giữ bằng chứng, không sửa số dư hoặc chạy lại cùng ca để che lỗi. Đây là đối chiếu quan sát idempotency trước/sau/lookup, không gửi lại POST đã biết thành công; retry mất phản hồi sau commit đã có integration SQL PASS riêng. Script mới chỉ kiểm cú pháp + mock; chưa chạy được SQL thật trong sandbox (Schannel). Không coi mock là bằng chứng nghiệm thu.
+
+6. **Ảnh/DPI:** gọi lần lượt script `save-t08-desktop-evidence.ps1 -Stage list|unit-conversion|discount|draft|posted` như H (một giá trị mỗi lần, focus Desktop trong 5 giây). Sau 5 ảnh, chạy `.\scripts\verify-t08-screen-evidence.ps1`. Verifier kiểm đủ PNG/JSON, 1366×768, 96 DPI 100%, kích thước PNG khớp cửa sổ; mở từng PNG để xác minh nội dung đúng stage, không có mật khẩu/token/dữ liệu thật. 0/5 cặp hiện có tại thời điểm lập biên bản; ảnh HTTP fixture/ảnh chat không thay thế.
+
+7. **UI 401 (chỉ fixture QA):** phiên refresh có giới hạn 8 giờ, access 15 phút và Desktop tự refresh. Cách không thay đổi quyền/cấu hình: dùng phiên QA đã đăng nhập và chỉ mở một nháp không sửa, để hết hạn refresh 8 giờ (không đổi giờ hệ thống), sau đó Tra cứu; phải trở về LoginForm/thông báo hết phiên, đăng nhập lại và tra đúng chứng từ. Cách nhanh nếu đã có khả năng quản trị API: chỉ tạo một tài khoản Warehouse QA mới qua `POST /api/v1/users` (`username`, `displayName`, `roleCode: Warehouse`, `initialPassword`, `reason`), đăng nhập Desktop thứ hai cùng URL HTTPS fixture đã xác minh, đổi mật khẩu bắt buộc và mở chứng từ QA chỉ đọc. Dùng phiên admin độc lập gọi `PATCH /api/v1/users/{id}` với `isActive:false`, `reason: QA T08 UI 401` **chỉ ID của tài khoản mới**; gọi Tra cứu ở Desktop thứ hai, ghi UI hết phiên; login admin ở cửa sổ đầu vẫn hoạt động. Không sửa admin, mật khẩu hệ thống, role/permission matrix hoặc SQL trực tiếp. Không lưu token/mật khẩu vào log; mật khẩu qua prompt bảo mật. Nếu không có công cụ quản trị an toàn thì dùng cách hết hạn tự nhiên. Chỉ ghi PASS khi có quan sát GUI, không lấy JWT integration thay thế.
+8. **Timeout/recovery (không đổi TLS/firewall/SQL):** chỉ dùng API QA loopback do script start tạo; không để bất kỳ post/ghi nào chạy. Xác minh PID API bằng `$port=([uri]$qaUrl).Port` (gán `$qaUrl` theo startup log) rồi `Get-NetTCPConnection -LocalAddress 127.0.0.1 -LocalPort $port -State Listen | Select-Object OwningProcess` và `Get-Process -Id <PID> | Select-Object Id,Path`; phải đúng `artifacts/publish/t08/api/SalesManagement.Api.exe`, không nhầm SQL/service. Nếu Windows Resource Monitor cho phép trên đúng process QA, mở chứng từ QA, suspend **chỉ** PID này, lập tức Tra cứu (GET timeout 8 giây) trước trạng thái offline, quan sát thông báo lỗi/khóa thao tác. Resume chính PID ngay, đợi Đã kết nối, Tra cứu lại; chạy `.\scripts\verify-t08-qa-transaction.ps1 -Database $db -CaseCode $qa -Stage recovered` để so với snapshot lookup, không có ghi mới (stage recovered chỉ chạy sau khi phục hồi). Nếu không thể suspend/resume an toàn, NOT RUN; không tắt firewall/network hoặc dừng SQL. Ca mất phản hồi sau commit và retry cùng key đã PASS trên integration SQL, không coi ca GET này là mất gói vật lý sau commit. Nếu cần kiểm timeout POST thực, lập ca riêng có đối tượng QA mới và snapshot, xác minh trạng thái sau timeout bằng tra cứu trước mọi retry; không post lại #15 hay chứng từ cũ.
+
+Kết quả thực tế mới nhất và bước kiểm tra Desktop 401 ở mục J.
+
+
+### Môi trường màn hình tham chiếu
+
+1366 × 768 là môi trường tham chiếu tương thích. Kiểm thử thường xuyên không bắt buộc thay đổi độ phân giải màn hình của nhà phát triển: kiểm tra thay đổi kích thước cửa sổ và bố cục theo vùng làm việc khả dụng và DPI Windows trên môi trường đang có. Kiểm thử tương thích toàn bộ môi trường màn hình, bao gồm các cấu hình thực còn thiếu, được thực hiện bổ sung trước phát hành; không suy ra kết quả của cấu hình chưa chạy. Các biên bản và kết quả lịch sử bên trên giữ nguyên giá trị tại thời điểm ghi nhận.
+
+### J. Kết quả nghiệm thu T08 ngày 22/12/2026
+
+Ca `QA08-FINAL-20261222191554` chạy trên Desktop Windows, HTTPS và SQL Server fixture `SalesManagement_T04_AUTH_20261221203207642`. Barcode Enter, quy đổi Thùng/Chai, chiết khấu, bàn phím và tooltip đạt theo thao tác thực của chủ dự án. Hóa đơn ID 16 (`MH-2026-000011`) và phiếu chi `PC-2026-000002` khớp năm snapshot SQL. Desktop hiển thị “Máy chủ phản hồi quá chậm. Vui lòng thử lại.” khi tra cứu bị timeout. Chủ dự án tra cứu thành công sau khi API phục hồi và snapshot recovered xác nhận không ghi sổ trùng. Bộ ảnh hiện hành đạt 5/5 ở 1366 × 768, 96 DPI, Scale 100%. Nháp #15 chỉ dùng trình diễn giao diện và vẫn là nháp. Xem [ma trận và bằng chứng](TEST_PLAN.md#14-t08--đối-chiếu-nghiệm-thu-ngày-22122026).
+
+**T08 DONE ngày 23/12/2026.** Kết hợp ca Desktop QA ID 20 có 3/3 ảnh gốc và lượt HTTP/SQL QA ID 23 độc lập theo mục J. Lượt QA ID 23 đạt HTTP 15/15, kiểm tra 8/8 và đối chiếu 13/13 bảng SQL trước/sau. Access token và refresh token còn hạn đều bị thu hồi, phiên Admin tiếp tục hoạt động. Hết hạn tự nhiên **NOT RUN**. [Biên bản nghiệm thu](artifacts/test-results/t08-final-acceptance-20261223.md).
+
+#### Probe HTTP tự động
+
+Khởi động API fixture bằng lệnh dưới đây trong PowerShell 7.4+ nếu API QA chưa chạy. Giữ Desktop mở để launcher giữ API hoạt động.
+
+```powershell
+.\scripts\start-t08-desktop-local.ps1 -Database SalesManagement_T04_AUTH_20261221203207642
+```
+
+Trong PowerShell thứ hai ở thư mục repo, chạy một lệnh. Nhập URL từ dòng `Desktop API URL` và mật khẩu Admin ở prompt SecureString. Chạy trên Windows trực tiếp, với fixture dành riêng cho phép thử trong thời gian probe.
+
+```powershell
+& .\scripts\verify-t08-revocation-local.ps1 -ApiUrl (Read-Host "Desktop API URL")
+```
+
+Probe thật riêng trên `https://localhost:59666` với QA Warehouse ID 22 ghi nhận 200 / 401 / 401 / 200 và access token còn hạn trước/sau thu hồi. Tài khoản QA ID 22 ở trạng thái vô hiệu hóa. [JSON probe mục J](artifacts/test-results/t08-revocation-http-probe-20261223.json). Đây là bằng chứng lịch sử. Lượt nghiệm thu QA ID 23 đã ghi đầy đủ mã HTTP, thời điểm và snapshot SQL trước/sau. [JSON](artifacts/test-results/t08-revocation-20261223_140056_585_2676e9833e344ea18a4235381795fbce.json) và [Markdown](artifacts/test-results/t08-revocation-20261223_140056_585_2676e9833e344ea18a4235381795fbce.md). Script lưu JSON và Markdown có timestamp trong `artifacts/test-results/`. Lượt probe có tài khoản Warehouse mới và chỉ xác nhận HTTP/SQL. Ba ảnh của QA ID 20 đã xác nhận ca Desktop ngày 23/12/2026. [Kết quả nghiệm thu](TEST_PLAN.md#16-t08--kiểm-chứng-http-thu-hồi-phiên).
+
+Để kiểm tra lỗi `ApiFixtureBinding`, dùng chế độ chỉ đọc trong cùng PowerShell. Giữ launcher đang chạy và nhập URL của lần khởi động hiện tại.
+
+```powershell
+& .\scripts\verify-t08-revocation-local.ps1 -ApiUrl (Read-Host "Desktop API URL") -DiagnoseBinding
+```
+
+Kết quả JSON ghi mã guard và thông báo đã lọc khi lỗi. Chế độ này đọc listener, tiến trình và cấu hình launcher. HTTP, SQL và thao tác tài khoản đều chưa chạy. Khi guard PASS, chạy lệnh probe chính thức ở trên.
+
+#### Quy trình Desktop và HTTP đã dùng để xác định tiêu chí
+
+1. Giữ Desktop Admin đầu mở. Dùng PowerShell 7.4+ trực tiếp trên Windows. Nếu fixture chưa chạy, khởi động bằng `.\scripts\start-t08-desktop-local.ps1 -Database SalesManagement_T04_AUTH_20261221203207642`, đăng nhập Admin đầu và dùng đúng URL từ dòng `Desktop API URL`. Chỉ tiếp tục khi đã xác nhận URL thuộc đúng lần khởi động fixture này. Dùng terminal không bật transcript hoặc debug.
+2. Trong PowerShell thứ hai tại thư mục repo, đăng nhập API bằng Admin độc lập và tạo đúng một tài khoản Warehouse QA mới. Mật khẩu được nhập tại prompt và chỉ dùng trong bộ nhớ.
+
+```powershell
+$url = (Read-Host 'Desktop API URL từ script fixture').TrimEnd('/')
+if ($url -notmatch '^https://localhost:[0-9]+$') { throw 'Cần URL HTTPS localhost của fixture' }
+
+function Connect-T08QaApi {
+    param([pscredential]$Credential)
+    Invoke-RestMethod -ErrorAction Stop -Method Post -Uri "$url/api/v1/auth/login" `
+        -ContentType 'application/json' -Body (@{
+            username = $Credential.UserName
+            password = $Credential.GetNetworkCredential().Password
+        } | ConvertTo-Json -Compress)
+}
+
+$admin = Connect-T08QaApi (Get-Credential -UserName 't04-fixture-admin' -Message 'Admin API của fixture')
+$ah = @{ Authorization = "Bearer $($admin.accessToken)" }
+$qaName = 'qa08-401-' + (Get-Date -Format 'yyyyMMddHHmmssfff')
+$tmp = Read-Host 'Mật khẩu tạm QA, ít nhất 12 ký tự' -AsSecureString
+$qa = Invoke-RestMethod -ErrorAction Stop -Method Post -Uri "$url/api/v1/users" `
+    -Headers $ah -ContentType 'application/json' -Body (@{
+        username = $qaName; displayName = 'QA T08 401'; roleCode = 'Warehouse'
+        initialPassword = [Net.NetworkCredential]::new('', $tmp).Password
+        reason = 'QA T08 Desktop 401'
+    } | ConvertTo-Json -Compress)
+Remove-Variable tmp
+$qa | Select-Object id, username, isActive
+$desktop = Get-Item -LiteralPath '.\artifacts\publish\t08\desktop\SalesManagement.Desktop.exe'
+Start-Process -FilePath $desktop.FullName -WorkingDirectory $desktop.DirectoryName `
+    -Environment @{ SALESMANAGEMENT_API_URL = $url }
+```
+
+3. Trong Desktop thứ hai, đăng nhập bằng tài khoản QA mới, hoàn thành đổi mật khẩu bắt buộc, vào **Mua hàng → Tìm** và tìm `MH-2026-000011`. Xác nhận GET đọc thành công. Giữ cửa sổ này mở để thao tác lại ngay sau PATCH.
+4. Trong cùng terminal, chạy probe HTTP bằng một phiên API của tài khoản QA vừa đổi mật khẩu. Kết quả chỉ in mã HTTP, ID QA và cờ access token còn hạn.
+
+```powershell
+$qaSession = Connect-T08QaApi (Get-Credential -UserName $qaName -Message 'Mật khẩu QA sau khi đổi')
+if ($qaSession.mustChangePassword) { throw 'QA chưa đổi mật khẩu' }
+$qh = @{ Authorization = "Bearer $($qaSession.accessToken)" }
+$docUri = "$url/api/v1/documents?docType=purchase"
+$before = (Invoke-WebRequest -ErrorAction Stop -Uri $docUri -Headers $qh -SkipHttpErrorCheck).StatusCode
+$userUri = "$url/api/v1/users/$($qa.id)"
+$target = Invoke-RestMethod -ErrorAction Stop -Uri $userUri -Headers $ah
+if ($before -ne 200 -or $target.id -ne $qa.id -or $target.username -cne $qaName `
+    -or -not $target.isActive -or @($target.roleCodes).Count -ne 1 -or $target.roleCodes -notcontains 'Warehouse' `
+    -or [datetimeoffset]::UtcNow -ge [datetimeoffset]$qaSession.accessTokenExpiresAtUtc) {
+    throw 'Sai đối tượng hoặc phiên QA không đạt điều kiện trước khi thu hồi'
+}
+$disabled = Invoke-RestMethod -ErrorAction Stop -Method Patch -Uri $userUri `
+    -Headers $ah -ContentType 'application/json' -Body '{"isActive":false,"reason":"QA T08 Desktop 401"}'
+if ($disabled.id -ne $qa.id -or $disabled.isActive) { throw 'Chưa xác nhận vô hiệu hóa đúng QA' }
+$after = (Invoke-WebRequest -ErrorAction Stop -Uri $docUri -Headers $qh -SkipHttpErrorCheck).StatusCode
+$refresh = (Invoke-WebRequest -ErrorAction Stop -Method Post -Uri "$url/api/v1/auth/refresh" `
+    -ContentType 'application/json' -Body (@{ refreshToken = $qaSession.refreshToken } | ConvertTo-Json -Compress) `
+    -SkipHttpErrorCheck).StatusCode
+$adminAfter = (Invoke-WebRequest -ErrorAction Stop -Uri "$url/api/v1/auth/me" -Headers $ah -SkipHttpErrorCheck).StatusCode
+[pscustomobject]@{
+    QaId = $qa.id; Before = $before; After = $after; Refresh = $refresh; AdminAfter = $adminAfter
+    AccessConHan = [datetimeoffset]::UtcNow -lt [datetimeoffset]$qaSession.accessTokenExpiresAtUtc
+}
+Remove-Variable admin,ah,qaSession,qh
+```
+
+5. Kỳ vọng `200 / 401 / 401 / 200` và `AccessConHan=True`. Ngay sau PATCH, bấm **Tìm** lại ở Desktop QA. Ghi nhận thông báo “Phiên đăng nhập đã hết hiệu lực. Vui lòng đăng nhập lại.” và màn hình đăng nhập. Đăng nhập Desktop thứ hai bằng tài khoản hợp lệ đang hoạt động, rồi tìm lại hóa đơn. Kiểm tra Desktop Admin đầu vẫn tìm được cùng hóa đơn mà không cần đăng nhập lại. Lưu kết quả HTTP, thời điểm thao tác và quan sát Desktop vào biên bản ca 401. Probe dùng phiên API độc lập. Có thể ghép báo cáo HTTP của lượt chạy mới với bộ ảnh Desktop QA ID 20 đã xác minh. Ca thu hồi phiên trước hạn hoàn tất theo tiêu chí mục J mà không cần chờ phiên hết hạn tự nhiên.
+
+### K. T09 · Kiểm thử backend bán hàng trên Windows
+
+T09 **DONE** ngày 26/12/2026. Backend dùng `GET /api/v1/documents?docType=sale` để tìm và lọc, `POST /api/v1/documents` với `docType: "sale"` để lập nháp, `GET/PATCH /api/v1/documents/{id}` để đọc hoặc sửa và `POST /api/v1/documents/{id}/post` để ghi sổ. Dùng `expectedVersion` Base64 khi sửa hoặc ghi sổ và giữ `Idempotency-Key` khi thử lại ghi sổ. `GET /api/v1/stock/availability?warehouseId=...&productId=...` trả tồn theo đơn vị cơ sở tại thời điểm đọc.
+
+Chạy PowerShell 7.4+ trên Windows có SQL Server QA và kết nối TCP/TLS đã được xác minh.
+
+```powershell
+.\scripts\verify-t09-local.ps1
+```
+
+Runner restore/build Release, tạo fixture riêng tên `SalesManagement_T04_T09_<timestamp>` từ baseline SQL, kiểm tra instance/TCP/TLS/schema và chạy `SalesSqlTests`. Fixture giữ lại để đối chiếu. Có thể chỉ định fixture QA đã tạo bằng `-Database <tên-fixture> -UseExistingFixture`. TRX được lưu theo timestamp ở `artifacts/test-results/`. Runner coi test không chạy hoặc SKIP là chưa đạt.
+
+Lượt chốt backend ngày 23/12/2026 đạt **13/13 T09 SQL** trên fixture riêng qua TCP/TLS và **103/103 hồi quy**. T07-B đã đạt tích hợp API đầu kỳ–mua–bán. [Báo cáo backend](artifacts/test-results/t09-backend-acceptance-20261223.md), [TRX T09](artifacts/test-results/t09-sales-sql-20261223_142027_787_644204be813c4167951907e11c6fdf7f.trx) và [TRX hồi quy](artifacts/test-results/t09-regression-sql-20261223_141650_239.trx).
+
+### L. T09 · Nghiệm thu Desktop UI-06
+
+Chọn **Bán hàng** bằng phiên có quyền `SalePost`. Lọc danh sách, mở hóa đơn hoặc lập nháp mới. `F2` tìm hàng, `F3` tìm khách, `Ctrl+S` lưu nháp và `Ctrl+Enter` mở hộp xác nhận ghi sổ. Sau mất phản hồi ghi sổ, dùng **Tra cứu ghi sổ**. Chỉ thử lại khi máy chủ vẫn trả đúng phiên bản nháp đã gửi. Desktop giữ mã giao dịch qua đăng nhập lại cùng máy chủ và tài khoản trong tiến trình hiện tại.
+
+WinForms STA chạy với HTTP fixture bằng lệnh sau. Lưu ảnh tự động trong thư mục riêng với ảnh Desktop tương tác.
+
+```powershell
+$stamp = Get-Date -Format yyyyMMdd_HHmmss_fff
+$results = Join-Path (Get-Location) "artifacts/test-results/t09-ui06-$stamp"
+dotnet test SalesManagement.Tests -c Release --filter 'FullyQualifiedName~WinFormsT09Tests' --logger "trx;LogFileName=ui06.trx" --results-directory $results --environment "SALESMANAGEMENT_TEST_SCREENSHOT_DIR=$(Join-Path $results 'screenshots')"
+```
+
+Quy trình Windows dùng bản publish win-x64, fixture QA riêng, seed đầu kỳ 20 chai/900.000 đ, guard HTTPS và SQL TCP/TLS. Ca `BH-2026-000001` đạt năm snapshot `before`, `draft`, `posted`, `lookup` và `recovered`. Nghiệm thu UI-06 đã hoàn tất trên Desktop publish, gồm resize trên màn hình hiện tại, quyền, thu hồi phiên và phục hồi sau mất phản hồi POST trên fixture phụ. T10 **READY** về phụ thuộc. [Quy trình nghiệm thu UI-06](scripts/T09-DESKTOP-QA.md), [biên bản closeout](artifacts/test-results/t09-final-closeout-20261224.md).
+## T10-A · Kiểm thử backend trả hàng
+
+T10-A **DONE** sau khi đối chiếu lượt Windows của chủ dự án `20261226135034927`. [Biên bản closeout](artifacts/test-results/t10-a-closeout-20261226.md).
+
+Trên Windows, từ thư mục gốc repo, chạy bằng PowerShell 7.4 trở lên.
+
+```powershell
+.\scripts\verify-t10-local.ps1
+```
+
+Script build Release, xác minh instance SQL QA và kết nối TCP mã hóa có kiểm tra chứng chỉ, sau đó tạo fixture riêng cho nhóm trả hàng, bán và xác thực của lượt chạy. Các ca hồi quy catalog, đầu kỳ và mua dùng fixture QA hiện hành đã được xác minh danh tính và schema. Tên fixture mới, log build/TLS, TRX nhóm trả hàng và TRX hồi quy mang cùng timestamp trong `artifacts/test-results`. Một fixture lỗi được giữ lại để đối chiếu. Lượt chạy dừng trước mọi test ghi khi guard thất bại, và báo lỗi nếu thiếu hoặc bỏ qua ca bắt buộc.
+
+API trả hàng nằm dưới `/api/v1/documents/returns/{sale|purchase}`. Khi ghi sổ, gửi `Idempotency-Key`, `expectedVersion` và, nếu có khoản tiền thực tế, `cashAccountId` cùng `confirmedRefundAmount`. Sau khi mất phản hồi, dùng GET chi tiết để tra cứu rồi mới thử lại bằng đúng key và payload. [Hợp đồng API](ARCHITECTURE.md#t10-a--backend-trả-hàng) và [ma trận nghiệm thu](TEST_PLAN.md#t10-a--nghiệm-thu-backend-trả-hàng).
+
+## T10-B · Nghiệm thu Desktop trả hàng
+
+T10-B và T10 **DONE** ngày 28/12/2026. T05-B **BLOCKED**. [Biên bản closeout T10](artifacts/test-results/t10-final-closeout-20261228.md)
+
+Runner tự động chạy trên Desktop publish qua HTTPS loopback và SQL Server QA.
+
+```powershell
+.\scripts\verify-t10-desktop-e2e.ps1 -Plan
+.\scripts\verify-t10-desktop-e2e.ps1 -Run
+.\scripts\verify-t10-desktop-e2e.ps1 -Plan -Group Advanced
+.\scripts\verify-t10-desktop-e2e.ps1 -Run -Group Advanced
+.\scripts\verify-t10-desktop-e2e.ps1 -Run -Group Security
+.\scripts\verify-t10-desktop-e2e.ps1 -Run -Group Recovery
+```
+
+`-Group` chọn phạm vi chạy, mặc định là `Standard`. `-Scenario` chọn một hoặc nhiều ca cụ thể. `-Database` nhận fixture T10 đã bootstrap cho ca chuẩn, còn các ca mở rộng dùng fixture mới. `-KeepDesktopOpen` giữ phiên để kiểm tra. Trạng thái từng ca nằm trong `artifacts/t10-desktop-e2e/<timestamp>/summary.md`. [Chi tiết cách chạy và tiêu chí](scripts/T10-DESKTOP-QA.md#chạy-bộ-tự-động).
+
+Đã đối chiếu 18 ca Desktop publish qua các lượt riêng, gồm Standard 4, Advanced 6, Security 4 và Recovery 4, với 90 snapshot SQL, 65 PNG có metadata và hồi quy kế thừa 164/164. Resize và tooltip đạt ở DPI 96. DPI 125%/150%, LAN hai PC và Windows Service/SCM vẫn thuộc T05-B. [Các lượt có bằng chứng](scripts/T10-DESKTOP-QA.md#kết-quả-nghiệm-thu-mở-rộng)
+
+Chạy từ gốc repo trong PowerShell 7.4+ trên Windows. Dùng fixture mới cho từng ca nghiệm thu.
+
+```powershell
+.\scripts\publish-t10-desktop-qa.ps1
+$db = 'SalesManagement_T04_T10_' + [datetime]::UtcNow.ToString('yyyyMMddHHmmssfff')
+.\scripts\new-t09-desktop-fixture.ps1 -Database $db -QaSuite T10
+.\scripts\start-t09-desktop-local.ps1 -Database $db -QaSuite T10
+```
+
+Menu **Trả hàng** bật tab theo quyền. Làm theo từng ca thu/chi và đối trừ công nợ, kèm bước thu snapshot SQL chỉ đọc và ảnh thao tác thực. [Hướng dẫn và kết quả kỳ vọng](scripts/T10-DESKTOP-QA.md).
+
+## T11-A · Backend thu chi và công nợ
+
+T11-A **DONE** ngày 28/12/2026 với 7/7 ca SQL QA TCP/TLS và 171/171 ca hồi quy tại thời điểm bàn giao. Bộ SQL bổ sung trước T11-B đạt 13/13. [Bằng chứng nghiệm thu T11-A](TEST_PLAN.md#t11-a--nghiệm-thu-backend-ngày-28122026), [TRX SQL bổ sung](artifacts/test-results/t11-payments-20261228120204139.trx)
+
+API hỗ trợ ghi nháp và ghi sổ phiếu thu AR, chi AP, thu khác, chi khác, tra cứu khoản nợ còn dư và gợi ý FIFO. Sổ công nợ và quỹ đọc từ ledger theo kỳ và quyền hiện hành. [Hợp đồng và phạm vi quyền](ARCHITECTURE.md#t11-a--thu-chi-và-công-nợ)
+
+Chạy nghiệm thu từ thư mục gốc trong PowerShell 7.4+ trên Windows. Bộ đầy đủ dùng SQLCMD và SQL QA TCP/TLS. Script build Release, tạo fixture QA riêng và lưu TRX vào `artifacts/test-results`. Dùng `-SqlOnly` cho bộ SQL T11-A và `-DesktopOnly` cho bộ WinForms STA.
+
+```powershell
+.\scripts\verify-t11-local.ps1
+```
+
+## T11-B · Desktop thu chi và công nợ
+
+T11-B **DONE** ngày 28/12/2026. STA 26/26, SQL 13/13, hồi quy 203/203 và Release 0 cảnh báo, 0 lỗi. [Kết quả kỹ thuật](TEST_PLAN.md#t11-b--kiểm-thử-desktop-ngày-28122026)
+
+Mở **Thu chi** để xem phiếu và sổ quỹ theo quyền. Mở **Công nợ** để tra riêng phải thu và phải trả. Với phiếu thanh toán công nợ, có thể lấy gợi ý FIFO từ máy chủ rồi điều chỉnh phân bổ trên nháp. Khi chưa rõ kết quả ghi sổ, dùng **Tra cứu ghi sổ** để mở đúng phiếu.
+
+Tạo gói Windows x64 bằng `.\scripts\publish-t11-desktop-qa.ps1`. Mỗi lượt lưu API, Desktop và SHA256 vào thư mục theo timestamp dưới `artifacts/publish/t11`. [Ma trận Desktop publish cho T11-C](scripts/T11-DESKTOP-QA.md)

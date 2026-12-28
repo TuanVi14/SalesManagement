@@ -1,5 +1,7 @@
 using SalesManagement.Contracts.Authentication;
 using SalesManagement.Desktop.Forms.Dashboard;
+using SalesManagement.Desktop.Forms.Payments;
+using SalesManagement.Desktop.Forms.Selling;
 using SalesManagement.Desktop.Services.ApiClient;
 using SalesManagement.Desktop.Services.Authentication;
 
@@ -8,6 +10,9 @@ namespace SalesManagement.Desktop.Forms.Authentication;
 public sealed class LoginForm : Form
 {
     private readonly AuthenticationClient _client;
+    private readonly Dictionary<(Uri Endpoint, string Store, string Username), SalePostRecovery> _saleRecoveries = new();
+    private readonly Dictionary<(Uri Endpoint, string Store, string Username), ReturnSessionRecovery> _returnRecoveries = new();
+    private readonly Dictionary<(Uri Endpoint, string Store, string Username), PaymentRecovery> _paymentRecoveries = new();
     private readonly TextBox _url = new() { Name = "ApiEndpoint", AccessibleName = "Địa chỉ máy chủ HTTPS" };
     private readonly TextBox _username = new() { Name = "Username", AccessibleName = "Tên đăng nhập", MaxLength = 100 };
     private readonly TextBox _password = AuthenticationFields.PasswordBox("Password", "Mật khẩu");
@@ -131,7 +136,12 @@ public sealed class LoginForm : Form
             throw;
         }
 
-        using var main = new MainForm(_client, session, profile);
+        var recoveryScope = (endpoint, profile.StoreName, profile.Username);
+        var saleRecovery = _saleRecoveries.GetValueOrDefault(recoveryScope) ?? new SalePostRecovery();
+        var returnRecovery = _returnRecoveries.GetValueOrDefault(recoveryScope) ?? new ReturnSessionRecovery();
+        var paymentRecovery = _paymentRecoveries.GetValueOrDefault(recoveryScope) ?? new PaymentRecovery();
+        using var main = new MainForm(_client, session, profile, saleRecovery, returnRecovery: returnRecovery,
+            paymentRecovery: paymentRecovery);
         Hide();
         try
         {
@@ -140,6 +150,18 @@ public sealed class LoginForm : Form
         }
         finally
         {
+            if (saleRecovery.DocumentId is not null || saleRecovery.NewDraftUnconfirmed)
+                _saleRecoveries[recoveryScope] = saleRecovery;
+            else
+                _saleRecoveries.Remove(recoveryScope);
+            if (returnRecovery.HasUnconfirmed)
+                _returnRecoveries[recoveryScope] = returnRecovery;
+            else
+                _returnRecoveries.Remove(recoveryScope);
+            if (paymentRecovery.HasUnconfirmed)
+                _paymentRecoveries[recoveryScope] = paymentRecovery;
+            else
+                _paymentRecoveries.Remove(recoveryScope);
             Show();
         }
     }

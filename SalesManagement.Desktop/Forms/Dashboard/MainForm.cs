@@ -2,6 +2,10 @@ using SalesManagement.Contracts.Authentication;
 using SalesManagement.Desktop.Forms.Authentication;
 using SalesManagement.Desktop.Forms.Catalog;
 using SalesManagement.Desktop.Forms.Import;
+using SalesManagement.Desktop.Forms.Payments;
+using SalesManagement.Desktop.Forms.Purchasing;
+using SalesManagement.Desktop.Forms.Returning;
+using SalesManagement.Desktop.Forms.Selling;
 using SalesManagement.Desktop.Services.ApiClient;
 using SalesManagement.Desktop.Services.Authentication;
 
@@ -14,8 +18,13 @@ public sealed partial class MainForm : Form
     private readonly System.Windows.Forms.Timer _pollTimer = new();
     private readonly CancellationTokenSource _checks = new();
     private readonly Dictionary<string, Button> _moduleButtons = new(StringComparer.Ordinal);
+    private readonly PurchasePostRecovery _purchaseRecovery = new();
+    private readonly SalePostRecovery _saleRecovery;
+    private readonly ReturnSessionRecovery _returnRecovery;
+    private readonly PaymentRecovery _paymentRecovery;
     private IReadOnlyList<NavigationModule>? _visibleModules;
     private HashSet<string> _permissions = new(StringComparer.Ordinal);
+    private short[] _paymentPurposes = [];
     private bool _openingAdmin;
     private string _selectedPage = "Overview";
     private bool _connectionFailed;
@@ -26,13 +35,28 @@ public sealed partial class MainForm : Form
     private bool _allowClose;
     private bool _resourcesDisposed;
 
-    public MainForm()
+    public MainForm() : this(new SalePostRecovery())
     {
+    }
+
+    private MainForm(SalePostRecovery saleRecovery, ReturnSessionRecovery? returnRecovery = null,
+        PaymentRecovery? paymentRecovery = null)
+    {
+        _saleRecovery = saleRecovery;
+        _returnRecovery = returnRecovery ?? new ReturnSessionRecovery();
+        _paymentRecovery = paymentRecovery ?? new PaymentRecovery();
         InitializeComponent();
     }
 
     public MainForm(AuthenticationClient client, SessionManager session, SessionProfileResponse profile,
-        int pollIntervalMilliseconds = 15000) : this()
+        int pollIntervalMilliseconds = 15000) : this(client, session, profile, new SalePostRecovery(), pollIntervalMilliseconds)
+    {
+    }
+
+    internal MainForm(AuthenticationClient client, SessionManager session, SessionProfileResponse profile,
+        SalePostRecovery saleRecovery, int pollIntervalMilliseconds = 15000, ReturnSessionRecovery? returnRecovery = null,
+        PaymentRecovery? paymentRecovery = null)
+        : this(saleRecovery, returnRecovery, paymentRecovery)
     {
         _client = client;
         _session = session;
@@ -62,10 +86,15 @@ public sealed partial class MainForm : Form
 
         var modules = NavigationCatalog.GetVisible(profile);
         var permissions = profile.PermissionCodes.ToHashSet(StringComparer.Ordinal);
-        var openingAdmin = profile.RoleCodes.Contains("Admin") && permissions.Contains("OpeningPost");
-        var permissionsChanged = !_permissions.SetEquals(permissions) || _openingAdmin != openingAdmin;
+        var isAdmin = profile.RoleCodes.Contains("Admin");
+        var openingAdmin = isAdmin && permissions.Contains("OpeningPost");
+        var paymentPurposes = PaymentUi.AllowedPurposes(isAdmin, permissions.Contains("CashReceiptPost"),
+            permissions.Contains("CashExpensePost"));
+        var permissionsChanged = !_permissions.SetEquals(permissions) || _openingAdmin != openingAdmin
+            || !_paymentPurposes.SequenceEqual(paymentPurposes);
         _permissions = permissions;
         _openingAdmin = openingAdmin;
+        _paymentPurposes = paymentPurposes;
         if (_visibleModules is null || !_visibleModules.SequenceEqual(modules))
         {
             _visibleModules = modules;
@@ -128,6 +157,26 @@ public sealed partial class MainForm : Form
         {
             catalog = new CatalogImportPage(_session, ExpireBatchSessionAsync);
         }
+        else if (_session is not null && module.Key == "Purchasing" && _permissions.Contains("PurchasePost"))
+        {
+            catalog = new PurchasePage(_session, _purchaseRecovery, ExpireBatchSessionAsync);
+        }
+        else if (_session is not null && module.Key == "Sales" && _permissions.Contains("SalePost"))
+        {
+            catalog = new SalesPage(_session, _saleRecovery, ExpireBatchSessionAsync);
+        }
+        else if (_session is not null && module.Key == "Returns")
+        {
+            catalog = CreateReturns(_session);
+        }
+        else if (_session is not null && module.Key == "Cash")
+        {
+            catalog = CreatePayments(_session);
+        }
+        else if (_session is not null && module.Key == "Debt" && _permissions.Contains("DebtReadAll"))
+        {
+            catalog = CreateDebtLedgers(_session);
+        }
         pageBody.Controls.Add(module.Key == "Overview" ? CreateDashboard() : catalog ?? new Label
         {
             Text = "Chức năng này chưa được triển khai.",
@@ -136,6 +185,29 @@ public sealed partial class MainForm : Form
             Dock = DockStyle.Top
         });
         NotifyBatchConnection(pageBody, _connected);
+    }
+
+    private TabControl CreateReturns(SessionManager session)
+    {
+        var tabs = new TabControl { Name = "ReturnKinds", Dock = DockStyle.Fill };
+        var costRead = _permissions.Contains("CostRead");
+        if (_permissions.Contains("SaleReturnPost"))
+        {
+            var sale = new TabPage("Trả hàng bán") { Name = "SaleReturnTab" };
+            sale.Controls.Add(new ReturnPage(session, "sale", _returnRecovery.Sale, _permissions.Contains("CashExpensePost"),
+                costRead, ExpireBatchSessionAsync));
+            tabs.TabPages.Add(sale);
+        }
+        if (_permissions.Contains("PurchaseReturnPost"))
+        {
+            var purchase = new TabPage("Trả hàng mua") { Name = "PurchaseReturnTab" };
+            purchase.Controls.Add(new ReturnPage(session, "purchase", _returnRecovery.Purchase, _permissions.Contains("CashReceiptPost"),
+                costRead, ExpireBatchSessionAsync));
+            tabs.TabPages.Add(purchase);
+            if (_returnRecovery.Purchase.HasUnconfirmed && !_returnRecovery.Sale.HasUnconfirmed)
+                tabs.SelectedTab = purchase;
+        }
+        return tabs;
     }
 
     private Task ExpireBatchSessionAsync(SessionExpiredException exception) =>
@@ -413,4 +485,11 @@ public sealed partial class MainForm : Form
 
         base.Dispose(disposing);
     }
+}
+
+internal sealed class ReturnSessionRecovery
+{
+    internal ReturnPostRecovery Sale { get; } = new();
+    internal ReturnPostRecovery Purchase { get; } = new();
+    internal bool HasUnconfirmed => Sale.HasUnconfirmed || Purchase.HasUnconfirmed;
 }
